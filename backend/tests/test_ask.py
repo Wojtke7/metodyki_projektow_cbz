@@ -1,16 +1,14 @@
-"""Tests for POST /ask and POST /ask/file routes and Q&A grounding logic.
+"""Tests for POST /ask route and Q&A grounding logic.
 
 No real AI calls are made — the Gemini client is mocked via unittest.mock.patch.
 Written with unittest.TestCase so both pytest (CI) and unittest (local) can run it.
 """
 
-from io import BytesIO
 import json
 import os
 import sys
 import unittest
 from unittest.mock import MagicMock, patch
-import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("GEMINI_API_KEY", "test-key-not-real")
@@ -149,133 +147,6 @@ class TestAskEndpoint(unittest.TestCase):
             json={"text": "Treść pisma.", "question": "O co chodzi?"},
         )
         self.assertEqual(response.status_code, 502)
-
-
-class TestAskFileEndpoint(unittest.TestCase):
-    @patch("app.ai_service.genai.Client")
-    def test_ask_file_txt_happy_path(self, mock_client_cls):
-        mock_client_cls.return_value.models.generate_content.return_value = (
-            _fake_gemini_response(
-                {
-                    "answer": "You have 7 days to pay.",
-                    "found_in_letter": True,
-                    "source_passages": ["Prosimy o wpłatę w terminie 7 dni."],
-                }
-            )
-        )
-
-        response = client.post(
-            "/ask/file",
-            files=[("files", ("letter.txt", b"Prosimy o wplate w terminie 7 dni.", "text/plain"))],
-            data={"question": "How many days do I have?", "language": "en"},
-        )
-        self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertTrue(data["found_in_letter"])
-        self.assertEqual(data["answer"], "You have 7 days to pay.")
-
-    @patch("app.ai_service.genai.Client")
-    def test_ask_file_pdf_happy_path(self, mock_client_cls):
-        pdf_bytes = b"%PDF-1.4\n%fake-pdf-content\n%%EOF"
-        mock_client_cls.return_value.models.generate_content.return_value = (
-            _fake_gemini_response(
-                {
-                    "answer": "Termin płatności to 15.12.2026.",
-                    "found_in_letter": True,
-                    "source_passages": ["Termin platnosci: 15.12.2026."],
-                }
-            )
-        )
-
-        response = client.post(
-            "/ask/file",
-            files=[("files", ("letter.pdf", pdf_bytes, "application/pdf"))],
-            data={"question": "Do kiedy zapłacić?", "language": "pl"},
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["answer"], "Termin płatności to 15.12.2026.")
-
-    @patch("app.ai_service.genai.Client")
-    def test_ask_file_docx_happy_path(self, mock_client_cls):
-        buf = BytesIO()
-        with zipfile.ZipFile(buf, "w") as archive:
-            archive.writestr(
-                "word/document.xml",
-                "<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'>"
-                "<w:body><w:p><w:r><w:t>Nadawca: Urząd Miasta Krakowa.</w:t></w:r></w:p></w:body>"
-                "</w:document>",
-            )
-
-        mock_client_cls.return_value.models.generate_content.return_value = (
-            _fake_gemini_response(
-                {
-                    "answer": "Pismo wysłał Urząd Miasta Krakowa.",
-                    "found_in_letter": True,
-                    "source_passages": ["Nadawca: Urząd Miasta Krakowa."],
-                }
-            )
-        )
-
-        response = client.post(
-            "/ask/file",
-            files=[
-                (
-                    "files",
-                    (
-                        "letter.docx",
-                        buf.getvalue(),
-                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    ),
-                )
-            ],
-            data={"question": "Kto wysłał pismo?", "language": "pl"},
-        )
-        self.assertEqual(response.status_code, 200)
-        call_kwargs = mock_client_cls.return_value.models.generate_content.call_args.kwargs
-        self.assertIn("Urząd Miasta Krakowa", call_kwargs["contents"])
-
-    @patch("app.ai_service.genai.Client")
-    def test_ask_file_png_image_happy_path(self, mock_client_cls):
-        png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde"
-        mock_client_cls.return_value.models.generate_content.return_value = (
-            _fake_gemini_response(
-                {
-                    "answer": "Nie ma w piśmie",
-                    "found_in_letter": False,
-                    "source_passages": [],
-                }
-            )
-        )
-
-        response = client.post(
-            "/ask/file",
-            files=[("files", ("scan.png", png_bytes, "image/png"))],
-            data={"question": "Jaki jest numer konta?", "language": "pl"},
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["answer"], "Nie ma w piśmie")
-
-    def test_ask_file_invalid_inputs(self):
-        response = client.post(
-            "/ask/file",
-            files=[("files", ("letter.txt", b"Tekst", "text/plain"))],
-            data={"question": "   ", "language": "pl"},
-        )
-        self.assertEqual(response.status_code, 422)
-
-        response = client.post(
-            "/ask/file",
-            files=[("files", ("letter.txt", b"Tekst", "text/plain"))],
-            data={"question": "Pytanie?", "language": "fr"},
-        )
-        self.assertEqual(response.status_code, 422)
-
-        response = client.post(
-            "/ask/file",
-            files=[("files", ("bad.bin", b"\x00\x01\x02\x03", "application/octet-stream"))],
-            data={"question": "Pytanie?", "language": "pl"},
-        )
-        self.assertEqual(response.status_code, 415)
 
 
 if __name__ == "__main__":

@@ -35,17 +35,3 @@ export function askAboutText(
     language,
   });
 }
-
-export function askAboutFiles(
-  files: File[],
-  question: string,
-  language: Language = "pl",
-) {
-  const body = new FormData();
-  for (const file of files) {
-    body.append("files", file);
-  }
-  body.append("question", question);
-  body.append("language", language);
-  return apiRequest<DocumentQuestionAnswer>("POST", "/ask/file", body);
-}

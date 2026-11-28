@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import axios from "axios";
 
 import {
-  askAboutFiles,
+  askAboutText,
   explainFile,
   type DocumentExplanation,
 } from "@/api/explain";
@@ -46,6 +46,40 @@ async function explainFiles(files: File[]) {
   return explanations;
 }
 
+async function buildLetterContextText(
+  files: File[],
+  explanations: DocumentExplanation[],
+) {
+  const chunks: string[] = [];
+
+  for (const [index, file] of files.entries()) {
+    if (file.name.toLowerCase().endsWith(".txt")) {
+      const content = (await file.text()).trim();
+      if (content) {
+        chunks.push(content);
+        continue;
+      }
+    }
+
+    const explanation = explanations[index];
+    if (explanation) {
+      const parts = [
+        explanation.summary,
+        explanation.explanation,
+        ...explanation.source_passages,
+        ...explanation.action_checklist,
+        ...explanation.deadlines,
+        explanation.amount,
+      ]
+        .map((part) => part.trim())
+        .filter(Boolean);
+      if (parts.length > 0) chunks.push(parts.join("\n"));
+    }
+  }
+
+  return chunks.join("\n\n");
+}
+
 export function useExplainDocuments() {
   return useMutation({ mutationFn: explainFiles });
 }
@@ -54,11 +88,16 @@ export function useAskDocuments() {
   return useMutation({
     mutationFn: async ({
       files,
+      explanations,
       question,
     }: {
       files: File[];
+      explanations: DocumentExplanation[];
       question: string;
-    }) => askAboutFiles(files, question, activeLanguage()),
+    }) => {
+      const text = await buildLetterContextText(files, explanations);
+      return askAboutText(text, question, activeLanguage());
+    },
   });
 }
 
