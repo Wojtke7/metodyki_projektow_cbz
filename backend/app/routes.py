@@ -4,6 +4,7 @@ Routes
 ------
 GET  /health   – liveness check; confirms the server is running.
 POST /explain  – accepts letter text, calls the AI service, returns explanation.
+POST /ask      – accepts letter text, question, and language; answers from letter only.
 POST /explain/file – extracts and explains a PDF, DOCX, or TXT upload.
 """
 
@@ -12,7 +13,7 @@ from typing import Literal
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from starlette.concurrency import run_in_threadpool
 
-from app.ai_service import explain_letter
+from app.ai_service import answer_question, explain_letter
 from app.documents import (
     DocumentTooLargeError,
     DocumentTypeError,
@@ -21,7 +22,7 @@ from app.documents import (
     NoDocumentTextError,
     extract_document_text,
 )
-from app.schemas import ExplainRequest, ExplainResponse
+from app.schemas import AskRequest, AskResponse, ExplainRequest, ExplainResponse
 
 router = APIRouter()
 
@@ -83,8 +84,50 @@ def explain(body: ExplainRequest) -> ExplainResponse:
     try:
         return explain_letter(body.text)
     except ValueError as exc:
-        # This should not normally be reached because Pydantic validates
-        # min_length=1 on the request body, but we guard it explicitly.
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+
+
+# ---------------------------------------------------------------------------
+# POST /ask
+# ---------------------------------------------------------------------------
+
+
+@router.post(
+    "/ask",
+    response_model=AskResponse,
+    summary="Ask a question about a letter",
+    description=(
+        "Ask a question about a letter. The AI answers strictly using only "
+        "information present in the letter, in the requested language (`pl`, `en`, `uk`). "
+        "If the letter does not contain the answer, returns a localized 'not in the letter' message."
+    ),
+    tags=["Q&A"],
+    responses={
+        status.HTTP_422_UNPROCESSABLE_ENTITY: {
+            "description": "The letter text, question, or language is invalid or empty.",
+        },
+        status.HTTP_502_BAD_GATEWAY: {
+            "description": "The AI service did not respond or returned an unreadable answer.",
+        },
+    },
+)
+def ask(body: AskRequest) -> AskResponse:
+    """Answer a question strictly based on the provided letter text."""
+    try:
+        return answer_question(
+            text=body.text,
+            question=body.question,
+            language=body.language,
+        )
+    except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),

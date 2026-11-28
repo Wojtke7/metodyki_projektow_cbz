@@ -48,6 +48,10 @@
     "ask": "Ask about the documents",
     "askPlaceholder": "Ask about the documents...",
     "send": "Send question",
+    "qaTitle": "Questions about the letter",
+    "asking": "Checking the letter…",
+    "notInLetter": "Not in the letter",
+    "answerSource": "Passage from the letter",
     "actions": "What to do",
     "deadlines": "Deadlines",
     "passages": "Passages from the letter",
@@ -72,6 +76,7 @@
     "tooLarge": "“{{name}}”: file exceeds the maximum size of {{maxSize}} MB.",
     "noText": "“{{name}}”: no text to explain.",
     "offline": "Cannot connect to the server.",
-    "explainFailed": "Could not explain the documents."
+    "explainFailed": "Could not explain the documents.",
+    "askFailed": "Could not answer the question."
   }
 }

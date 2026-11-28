@@ -1,7 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
 import axios from "axios";
 
-import { explainFile, type DocumentExplanation } from "@/api/explain";
+import {
+  askAboutFiles,
+  explainFile,
+  type DocumentExplanation,
+} from "@/api/explain";
 import {
   explainBackendErrorKey,
   MAX_DOCUMENT_SIZE_MB,
@@ -46,7 +50,19 @@ export function useExplainDocuments() {
   return useMutation({ mutationFn: explainFiles });
 }
 
-export function explainErrorMessage(error: unknown) {
+export function useAskDocuments() {
+  return useMutation({
+    mutationFn: async ({
+      files,
+      question,
+    }: {
+      files: File[];
+      question: string;
+    }) => askAboutFiles(files, question, activeLanguage()),
+  });
+}
+
+function formatAxiosErrorMessage(error: unknown, fallbackKey: string) {
   if (error instanceof TranslatedError) return i18n.t(error.key, error.values);
   if (axios.isAxiosError(error)) {
     const detail = error.response?.data?.detail;
@@ -54,5 +70,13 @@ export function explainErrorMessage(error: unknown) {
     if (!error.response) return i18n.t("errors.offline");
   }
   if (error instanceof Error && error.message) return error.message;
-  return i18n.t("errors.explainFailed");
+  return i18n.t(fallbackKey);
+}
+
+export function explainErrorMessage(error: unknown) {
+  return formatAxiosErrorMessage(error, "errors.explainFailed");
+}
+
+export function askErrorMessage(error: unknown) {
+  return formatAxiosErrorMessage(error, "errors.askFailed");
 }

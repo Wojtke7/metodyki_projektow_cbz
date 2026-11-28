@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { extractKeyFacts, isMissingLetterValue } from "../src/lib/explanation";
+import {
+  extractKeyFacts,
+  isMissingLetterValue,
+  normalizeQuestionAnswer,
+} from "../src/lib/explanation";
 import i18n from "../src/translations";
 
 describe("key facts extraction", () => {
@@ -67,8 +71,13 @@ describe("key facts and disclaimer translations", () => {
       "explain.downloadReminderFor",
       "explain.amount",
       "explain.missingInLetter",
+      "explain.notInLetter",
+      "explain.qaTitle",
+      "explain.asking",
+      "explain.answerSource",
       "explain.disclaimerTitle",
       "explain.disclaimer",
+      "errors.askFailed",
     ] as const;
 
     try {
@@ -83,12 +92,51 @@ describe("key facts and disclaimer translations", () => {
 
       await i18n.changeLanguage("pl");
       expect(i18n.t("explain.missingInLetter")).toBe("Brak w piśmie");
+      expect(i18n.t("explain.notInLetter")).toBe("Nie ma w piśmie");
       await i18n.changeLanguage("en");
       expect(i18n.t("explain.missingInLetter")).toBe("Missing in the letter");
+      expect(i18n.t("explain.notInLetter")).toBe("Not in the letter");
       await i18n.changeLanguage("uk");
       expect(i18n.t("explain.missingInLetter")).toBe("Немає в листі");
+      expect(i18n.t("explain.notInLetter")).toBe("Немає в листі");
     } finally {
       await i18n.changeLanguage("pl");
     }
+  });
+});
+
+describe("letter Q&A normalization", () => {
+  test("returns trimmed answer and passages when answer is found", () => {
+    expect(
+      normalizeQuestionAnswer(
+        {
+          answer: "  Masz zapłacić 1200 zł.  ",
+          found_in_letter: true,
+          source_passages: ["  wzywamy do zapłaty 1200 zł ", ""],
+        },
+        "Nie ma w piśmie",
+      ),
+    ).toEqual({
+      answer: "Masz zapłacić 1200 zł.",
+      foundInLetter: true,
+      sourcePassages: ["wzywamy do zapłaty 1200 zł"],
+    });
+  });
+
+  test("falls back to localized 'not in the letter' message when not found", () => {
+    expect(
+      normalizeQuestionAnswer(
+        {
+          answer: "Nie ma w piśmie.",
+          found_in_letter: false,
+          source_passages: ["ignored"],
+        },
+        "Not in the letter",
+      ),
+    ).toEqual({
+      answer: "Not in the letter",
+      foundInLetter: false,
+      sourcePassages: [],
+    });
   });
 });
