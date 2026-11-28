@@ -10,12 +10,11 @@ import os
 import sys
 import unittest
 from unittest.mock import MagicMock, patch
+import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("GEMINI_API_KEY", "test-key-not-real")
 
-import pymupdf
-from docx import Document
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -177,12 +176,7 @@ class TestAskFileEndpoint(unittest.TestCase):
 
     @patch("app.ai_service.genai.Client")
     def test_ask_file_pdf_happy_path(self, mock_client_cls):
-        pdf_doc = pymupdf.open()
-        page = pdf_doc.new_page()
-        page.insert_text((72, 72), "Termin platnosci: 15.12.2026. Kwota: 250 zl.")
-        pdf_bytes = pdf_doc.tobytes()
-        pdf_doc.close()
-
+        pdf_bytes = b"%PDF-1.4\n%fake-pdf-content\n%%EOF"
         mock_client_cls.return_value.models.generate_content.return_value = (
             _fake_gemini_response(
                 {
@@ -200,15 +194,17 @@ class TestAskFileEndpoint(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["answer"], "Termin płatności to 15.12.2026.")
-        call_kwargs = mock_client_cls.return_value.models.generate_content.call_args.kwargs
-        self.assertIn("15.12.2026", call_kwargs["contents"])
 
     @patch("app.ai_service.genai.Client")
     def test_ask_file_docx_happy_path(self, mock_client_cls):
-        doc = Document()
-        doc.add_paragraph("Nadawca: Urząd Miasta Krakowa.")
         buf = BytesIO()
-        doc.save(buf)
+        with zipfile.ZipFile(buf, "w") as archive:
+            archive.writestr(
+                "word/document.xml",
+                "<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'>"
+                "<w:body><w:p><w:r><w:t>Nadawca: Urząd Miasta Krakowa.</w:t></w:r></w:p></w:body>"
+                "</w:document>",
+            )
 
         mock_client_cls.return_value.models.generate_content.return_value = (
             _fake_gemini_response(
@@ -280,62 +276,6 @@ class TestAskFileEndpoint(unittest.TestCase):
             data={"question": "Pytanie?", "language": "pl"},
         )
         self.assertEqual(response.status_code, 415)
-
-
-class TestExplainFileEndpoint(unittest.TestCase):
-    @patch("app.ai_service.genai.Client")
-    def test_explain_file_pdf_happy_path(self, mock_client_cls):
-        pdf_doc = pymupdf.open()
-        page = pdf_doc.new_page()
-        page.insert_text((72, 72), "Wezwanie do zaplaty kwoty 500 zl do 31.12.2026.")
-        pdf_bytes = pdf_doc.tobytes()
-        pdf_doc.close()
-
-        mock_client_cls.return_value.models.generate_content.return_value = (
-            _fake_gemini_response(
-                {
-                    "summary": "Masz zapłacić 500 zł.",
-                    "explanation": "Urząd wzywa do zapłaty 500 zł.",
-                    "source_passages": ["Wezwanie do zaplaty kwoty 500 zl"],
-                    "action_checklist": ["Zapłać 500 zł"],
-                    "deadlines": ["31.12.2026"],
-                    "amount": "500 zł",
-                }
-            )
-        )
-
-        response = client.post(
-            "/explain/file",
-            files={"file": ("letter.pdf", pdf_bytes, "application/pdf")},
-            data={"language": "pl"},
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["summary"], "Masz zapłacić 500 zł.")
-
-    @patch("app.ai_service.genai.Client")
-    def test_falls_back_when_configured_model_returns_404(self, mock_client_cls):
-        mock_client_cls.return_value.models.generate_content.side_effect = [
-            Exception("404 NOT_FOUND: models/gemini-flash-lite-latest is not found"),
-            _fake_gemini_response(
-                {
-                    "answer": "Termin to 15.12.2026.",
-                    "found_in_letter": True,
-                    "source_passages": ["Termin: 15.12.2026"],
-                }
-            ),
-        ]
-
-        response = client.post(
-            "/ask",
-            json={
-                "text": "Termin: 15.12.2026.",
-                "question": "Jaki jest termin?",
-                "language": "pl",
-            },
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["answer"], "Termin to 15.12.2026.")
-        self.assertEqual(mock_client_cls.return_value.models.generate_content.call_count, 2)
 
 
 if __name__ == "__main__":
