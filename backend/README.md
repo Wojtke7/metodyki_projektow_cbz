@@ -1,6 +1,6 @@
 # Backend
 
-The ProsteFakty service: a Python + FastAPI REST API that accepts official letter text and returns a plain-language explanation, powered by the Google Gemini AI.
+The ProsteFakty service: a Python + FastAPI REST API that accepts official letter text or supported document files and returns a plain-language explanation, powered by Google Gemini.
 
 See [backend technology stack](../docs/tech-stack/backend.md) and [AI technology stack](../docs/tech-stack/ai.md) for technology decisions and rationale.
 
@@ -11,8 +11,8 @@ backend/
 ├── app/
 │   ├── __init__.py
 │   ├── main.py        # FastAPI application, CORS, router registration
-│   ├── routes.py      # GET /health, POST /explain, and POST /explain/file
-│   ├── documents.py   # Temporary PDF, DOCX, and TXT text extraction
+│   ├── routes.py      # Health, text explanation, upload extraction and explanation
+│   ├── documents.py   # Temporary PDF, DOCX, TXT extraction and local OCR
 │   ├── schemas.py     # Pydantic request / response models
 │   ├── ai_service.py  # Gemini API client and PII masking entry point
 │   ├── pii.py         # Local Presidio detection and anonymization
@@ -22,17 +22,19 @@ backend/
 
 ## Routes
 
-| Method | Path       | Description                                              |
-|--------|------------|----------------------------------------------------------|
-| GET    | `/health`  | Returns `{"status": "ok"}` — confirms the server is up. |
-| POST   | `/explain` | Accepts `{"text": "…"}` for pasted text. |
-| POST   | `/explain/file` | Accepts a multipart `file` and optional `language`; returns the same structured explanation. |
+| Method | Path                    | Description |
+|--------|-------------------------|-------------|
+| GET    | `/health`               | Returns `{"status": "ok"}`. |
+| POST   | `/explain`              | Accepts `{"text": "…"}` and returns a structured explanation. |
+| POST   | `/explain/file`         | Accepts a multipart file and optional `language`; returns a structured explanation. |
+| POST   | `/documents/extract-text` | Accepts a multipart file and returns extracted text for review/correction. |
 
-File uploads are limited to 10 MB and detected from their content, not their
-filename or declared MIME type. Supported types are PDF, DOCX, and UTF-8 TXT.
-Uploaded files are processed temporarily and are not stored permanently. The
-file endpoint returns `413` for an oversized upload, `415` for an unsupported
-file, and `422` when no readable text can be extracted.
+Uploads are limited to 10 MB and detected from their content, not their
+filename or declared MIME type. Supported types are PDF, DOCX, UTF-8 TXT, JPG,
+JPEG, and PNG. PyMuPDF extracts text from digital PDFs; scanned PDF pages and
+images use local Tesseract OCR. PDFs are limited to 10 pages, and OCR has a
+bounded processing time. Original uploads are processed temporarily and are
+not stored permanently.
 
 Full interactive documentation is available at **`/docs`** (Swagger UI) and **`/redoc`** (ReDoc) when the server is running.
 
@@ -90,13 +92,20 @@ source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 3. Start the development server
+### 3. Install the OCR engine
+
+Install [Tesseract 5 for Windows](https://github.com/UB-Mannheim/tesseract/wiki) separately from Python packages. Include the Polish (`pol`) and orientation (`osd`) language data, and make sure `tesseract.exe` is on `PATH`. If it is installed elsewhere, set `TESSERACT_CMD` in the environment of the backend process to the full executable path. The Python package `pytesseract` is only a wrapper; it does not install the Tesseract engine or language files.
+
+### 4. Start the development server
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
 The API will be available at `http://127.0.0.1:8000`.
+The OCR endpoints accept TXT, DOCX, PDF, JPG, JPEG, and PNG files up to 10 MB. PDFs are limited to 10 pages; scanned pages use local Tesseract OCR with a per-operation timeout. Originals are processed in memory and the upload handle is closed after success or failure.
+
+`POST /documents/extract-text` returns `{"text": "..."}` for a review/correction workflow. `POST /explain/file` preserves the current frontend upload flow by passing extracted text straight to Gemini.
 
 ## Running tests
 
@@ -106,6 +115,12 @@ Tests use mocks — no real Gemini API calls are made in CI or locally.
 # From the backend/ directory:
 pip install pytest httpx
 pytest tests/
+```
+
+After installing Tesseract 5 with `pol` and `osd`, run the real sample smoke test:
+
+```powershell
+python -m pytest backend/tests/test_document_processing.py -k real_tesseract -q
 ```
 
 ## Security notes

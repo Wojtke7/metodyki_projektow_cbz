@@ -402,3 +402,54 @@ def test_explain_file_closes_upload_after_rejection():
 
     assert response.status_code == 415
     assert close.await_count >= 1
+
+
+class TestOCRRoutes(unittest.TestCase):
+    def setUp(self):
+        rate_limiter.reset()
+
+    def tearDown(self):
+        rate_limiter.reset()
+
+    @patch("app.routes.extract_document_text", return_value="Odczytany tekst pisma.")
+    def test_extract_text_route_returns_text_for_review(self, mock_extract):
+        response = client.post(
+            "/documents/extract-text",
+            files={"file": ("scan.png", b"image bytes", "image/png")},
+        )
+
+        assert response.status_code == 200
+        assert response.json() == {"text": "Odczytany tekst pisma."}
+        mock_extract.assert_called_once_with(b"image bytes")
+
+    @patch("app.routes.explain_letter")
+    @patch("app.routes.extract_document_text", return_value="Odczytany tekst pisma.")
+    def test_explain_file_uses_extracted_text_and_preserves_language(
+        self, mock_extract, mock_explain
+    ):
+        mock_explain.return_value = _VALID_AI_PAYLOAD
+
+        response = client.post(
+            "/explain/file",
+            files={"file": ("letter.jpg", b"image bytes", "image/jpeg")},
+            data={"language": "uk"},
+        )
+
+        assert response.status_code == 200
+        mock_extract.assert_called_once_with(b"image bytes")
+        mock_explain.assert_called_once_with("Odczytany tekst pisma.", language="uk")
+
+    def test_extract_text_returns_timeout_status(self):
+        from app.documents import OCRTimeoutError
+
+        with patch(
+            "app.routes.extract_document_text",
+            side_effect=OCRTimeoutError("OCR exceeded the processing time limit."),
+        ):
+            response = client.post(
+                "/documents/extract-text",
+                files={"file": ("scan.png", b"image bytes", "image/png")},
+            )
+
+        assert response.status_code == 504
+        assert "time limit" in response.json()["detail"]

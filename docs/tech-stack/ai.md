@@ -30,7 +30,7 @@ The options below are compared on cost, rate limits, ease of use, and suitabilit
 ### Self-hosted Open-Source LLM (Ollama + SpeakLeash Bielik / Llama 3)
 
 - **Cost:** Free software license ($0 API cost), but high infrastructure cost. Running a 7B–11B parameter model with acceptable latency requires a dedicated GPU instance.
-- **Rate limits & quota:** Limited by server hardware capacity. On a standard CPU-only Azure virtual machine (as planned in `ci-cd.md`), inference takes several minutes per document and risks exhausting system RAM alongside FastAPI, Celery, Redis, and PaddleOCR.
+- **Rate limits & quota:** Limited by server hardware capacity. On a standard CPU-only Azure virtual machine (as planned in `ci-cd.md`), inference takes several minutes per document and risks exhausting system RAM alongside FastAPI, Celery, Redis, and OCR processing.
 - **Ease of use:** Low to medium. Requires managing model weights, container GPU passthrough, and high memory consumption on the deployment server.
 
 ## Cost notes

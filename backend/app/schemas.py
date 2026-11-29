@@ -82,3 +82,9 @@ class ExplainResponse(BaseModel):
         if isinstance(v, str):
             return [v.strip()] if v.strip() else []
         return v
+
+
+class ExtractedDocumentText(BaseModel):
+    """Text extracted from an uploaded document for user review."""
+
+    text: str = Field(description="Extracted text, ready for user review or correction.")
