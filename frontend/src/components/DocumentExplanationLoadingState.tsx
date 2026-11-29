@@ -32,10 +32,14 @@ function WritingLine({
   reducedMotion: boolean;
 }) {
   const length = useTransform(progress, [stroke.start, stroke.end], [0, 1]);
+  const staticLength = useMotionValue(1);
+  const pathLength = reducedMotion ? staticLength : length;
   const opacity = useTransform(progress, (value) => {
     if (value <= stroke.start) return 0;
     return value < 0.94 ? 1 : Math.max(0, (1 - value) / 0.06);
   });
+  const staticOpacity = useMotionValue(1);
+  const pathOpacity = reducedMotion ? staticOpacity : opacity;
 
   return (
     <motion.path
@@ -45,8 +49,8 @@ function WritingLine({
       strokeLinecap="round"
       strokeLinejoin="round"
       style={{
-        pathLength: reducedMotion ? 1 : length,
-        opacity: reducedMotion ? 1 : opacity,
+        pathLength,
+        opacity: pathOpacity,
       }}
     />
   );

@@ -6,6 +6,7 @@ GET  /health   – liveness check; confirms the server is running.
 POST /explain  – accepts letter text, calls the AI service, returns explanation.
 POST /ask      – accepts letter text, question, and language; answers from letter only.
 POST /explain/file – extracts and explains a PDF, DOCX, or TXT upload.
+POST /ask/file – extracts and answers questions about uploaded PDF, DOCX, or TXT files.
 """
 
 from typing import Literal
@@ -25,6 +26,32 @@ from app.documents import (
 from app.schemas import AskRequest, AskResponse, ExplainRequest, ExplainResponse
 
 router = APIRouter()
+
+
+async def _extract_uploaded_text(file: UploadFile) -> str:
+    content = await file.read(MAX_UPLOAD_SIZE_BYTES + 1)
+    if len(content) > MAX_UPLOAD_SIZE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"The uploaded file exceeds the {MAX_UPLOAD_SIZE_MB} MB size limit.",
+        )
+    try:
+        return await run_in_threadpool(extract_document_text, content)
+    except DocumentTooLargeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=str(exc),
+        ) from exc
+    except DocumentTypeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=str(exc),
+        ) from exc
+    except NoDocumentTextError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
 
 
 # ---------------------------------------------------------------------------
@@ -140,6 +167,65 @@ def ask(body: AskRequest) -> AskResponse:
 
 
 @router.post(
+    "/ask/file",
+    response_model=AskResponse,
+    summary="Ask a question about uploaded letters",
+    description=(
+        "Upload one or more PDF, DOCX, or TXT documents as `files`. "
+        "The AI answers using only text extracted from the original documents."
+    ),
+    tags=["Q&A"],
+    responses={
+        status.HTTP_413_REQUEST_ENTITY_TOO_LARGE: {
+            "description": "An uploaded file or its extracted contents exceeds a size limit.",
+        },
+        status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: {
+            "description": "A file is not a supported PDF, DOCX, or TXT document.",
+        },
+        status.HTTP_422_UNPROCESSABLE_ENTITY: {
+            "description": "The question is empty or no readable text could be extracted.",
+        },
+        status.HTTP_502_BAD_GATEWAY: {
+            "description": "The AI service did not respond or returned an unreadable answer.",
+        },
+    },
+)
+async def ask_file(
+    files: list[UploadFile] = File(...),
+    question: str = Form(..., min_length=1),
+    language: Literal["pl", "en", "uk"] = Form(default="pl"),
+) -> AskResponse:
+    """Extract original text from uploaded files and answer a question about it."""
+    try:
+        if not files:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="At least one document must be uploaded.",
+            )
+        texts = [await _extract_uploaded_text(file) for file in files]
+        try:
+            return await run_in_threadpool(
+                answer_question,
+                text="\n\n".join(texts),
+                question=question,
+                language=language,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
+        except RuntimeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(exc),
+            ) from exc
+    finally:
+        for file in files:
+            await file.close()
+
+
+@router.post(
     "/explain/file",
     response_model=ExplainResponse,
     summary="Explain an uploaded document",
@@ -169,29 +255,7 @@ async def explain_file(
 ) -> ExplainResponse:
     """Extract and explain a supported uploaded document."""
     try:
-        content = await file.read(MAX_UPLOAD_SIZE_BYTES + 1)
-        if len(content) > MAX_UPLOAD_SIZE_BYTES:
-            raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                detail=f"The uploaded file exceeds the {MAX_UPLOAD_SIZE_MB} MB size limit.",
-            )
-        try:
-            text = await run_in_threadpool(extract_document_text, content)
-        except DocumentTooLargeError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                detail=str(exc),
-            ) from exc
-        except DocumentTypeError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-                detail=str(exc),
-            ) from exc
-        except NoDocumentTextError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=str(exc),
-            ) from exc
+        text = await _extract_uploaded_text(file)
 
         try:
             return await run_in_threadpool(

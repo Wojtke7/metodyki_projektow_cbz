@@ -157,7 +157,7 @@ def explain_letter(text: str, language: str | None = None) -> ExplainResponse:
     try:
         data = _GeminiExplanation.model_validate_json(raw)
     except Exception as exc:
-        logger.error("Could not parse Gemini response: %s", raw[:200])
+        logger.error("Could not parse Gemini response.")
         raise RuntimeError("The AI service returned an unreadable response.") from exc
 
     return ExplainResponse(
@@ -215,7 +215,7 @@ def answer_question(
     try:
         data = _GeminiAnswer.model_validate_json(raw)
     except Exception as exc:
-        logger.error("Could not parse Gemini response: %s", raw[:200])
+        logger.error("Could not parse Gemini response.")
         raise RuntimeError("The AI service returned an unreadable response.") from exc
 
     if not data.found_in_letter or _is_missing_answer(data.answer):

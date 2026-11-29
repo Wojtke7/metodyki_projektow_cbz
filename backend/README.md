@@ -11,7 +11,7 @@ backend/
 ├── app/
 │   ├── __init__.py
 │   ├── main.py        # FastAPI application, CORS, router registration
-│   ├── routes.py      # GET /health, POST /explain, and POST /explain/file
+│   ├── routes.py      # GET /health, explain, and ask endpoints
 │   ├── documents.py   # Temporary PDF, DOCX, and TXT text extraction
 │   ├── schemas.py     # Pydantic request / response models
 │   ├── ai_service.py  # Gemini API client and PII masking entry point
@@ -27,6 +27,8 @@ backend/
 | GET    | `/health`  | Returns `{"status": "ok"}` — confirms the server is up. |
 | POST   | `/explain` | Accepts `{"text": "…"}` for pasted text. |
 | POST   | `/explain/file` | Accepts a multipart `file` and optional `language`; returns the same structured explanation. |
+| POST   | `/ask` | Accepts `{"text": "…", "question": "…", "language": "pl"}` for pasted text. |
+| POST   | `/ask/file` | Accepts one or more multipart `files`, a `question`, and optional `language`; extracts original text before answering. |
 
 File uploads are limited to 10 MB and detected from their content, not their
 filename or declared MIME type. Supported types are PDF, DOCX, and UTF-8 TXT.
@@ -49,6 +51,16 @@ For a document upload:
 ```bash
 curl -X POST http://localhost:8000/explain/file \
      -F "file=@pismo.pdf" \
+     -F "language=pl"
+```
+
+For questions about uploaded documents:
+
+```bash
+curl -X POST http://localhost:8000/ask/file \
+     -F "files=@pismo.pdf" \
+     -F "files=@zalacznik.docx" \
+     -F "question=Jaki jest termin płatności?" \
      -F "language=pl"
 ```
 

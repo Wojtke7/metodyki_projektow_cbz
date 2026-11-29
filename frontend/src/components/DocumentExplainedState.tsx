@@ -73,7 +73,6 @@ export function DocumentExplainedState({
     try {
       const response = await askDocuments.mutateAsync({
         files: documents,
-        explanations,
         question: askedQuestion,
       });
       const normalized = normalizeQuestionAnswer(
