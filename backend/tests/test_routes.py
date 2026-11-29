@@ -32,6 +32,13 @@ from app.documents import MAX_UPLOAD_SIZE_BYTES
 
 client = TestClient(app)
 
+if pytest is not None:
+    @pytest.fixture(autouse=True)
+    def _reset_rate_limiter():
+        rate_limiter.reset()
+        yield
+        rate_limiter.reset()
+
 
 # ---------------------------------------------------------------------------
 # Helper: build a fake Gemini response object
@@ -327,9 +334,14 @@ def test_explain_file_masks_labeled_invalid_pesel_before_ai(mock_client_cls):
         _fake_gemini_response(_VALID_AI_PAYLOAD)
     )
 
+    upload = (
+        ("letter.pdf", _pdf_bytes("PESEL: 85041200019"), "application/pdf")
+        if fitz is not None
+        else ("letter.txt", b"PESEL: 85041200019", "text/plain")
+    )
     response = client.post(
         "/explain/file",
-        files={"file": ("letter.txt", b"PESEL: 85041200019", "text/plain")},
+        files={"file": upload},
     )
 
     assert response.status_code == 200

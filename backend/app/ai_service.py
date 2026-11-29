@@ -98,8 +98,6 @@ def _system_instruction_for_language(language: str | None) -> str:
         raise ValueError("Unsupported response language. Allowed values: pl, en, uk.")
 
     return f"{instruction}\n\n{language_instructions[lang]}"
-
-
 def explain_letter(text: str, language: str | None = None) -> ExplainResponse:
     """Send *text* to the Gemini API and return a structured ExplainResponse.
 

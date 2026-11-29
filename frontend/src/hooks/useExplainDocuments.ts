@@ -1,11 +1,23 @@
 import { useMutation } from "@tanstack/react-query";
 import axios from "axios";
 
+import { explainFile, type DocumentExplanation } from "@/api/explain";
 import {
-  explainDocument,
-  type DocumentExplanation,
-} from "@/api/explain";
-import i18n from "@/translations";
+  explainBackendErrorKey,
+  MAX_DOCUMENT_SIZE_MB,
+  TranslatedError,
+} from "@/lib/documents";
+import i18n, { languages, type Language } from "@/translations";
+
+function activeLanguage(): Language {
+  return (
+    languages.find((language) => language === i18n.resolvedLanguage) ?? "pl"
+  );
+}
+
+function resolveLanguage(language?: string): Language {
+  return languages.find((candidate) => candidate === language) ?? activeLanguage();
+}
 
 export type ExplainFilesArgs =
   | File[]
@@ -15,7 +27,7 @@ export type ExplainFilesArgs =
     };
 
 export type ExplainFilesResult = {
-  language: string;
+  language: Language;
   explanations: DocumentExplanation[];
 };
 
@@ -23,17 +35,30 @@ async function explainFiles(
   arg: ExplainFilesArgs,
 ): Promise<ExplainFilesResult> {
   const files = Array.isArray(arg) ? arg : arg.files;
-  const targetLanguage =
-    (Array.isArray(arg) ? undefined : arg.language) ||
-    i18n.resolvedLanguage ||
-    "pl";
+  const language = resolveLanguage(Array.isArray(arg) ? undefined : arg.language);
   const explanations: DocumentExplanation[] = [];
 
   for (const file of files) {
-    explanations.push(await explainDocument(file, targetLanguage));
+    try {
+      explanations.push(await explainFile(file, language));
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        const key = explainBackendErrorKey(
+          error.response?.status,
+          error.response?.data,
+        );
+        if (key) {
+          throw new TranslatedError(key, {
+            name: file.name,
+            maxSize: MAX_DOCUMENT_SIZE_MB,
+          });
+        }
+      }
+      throw error;
+    }
   }
 
-  return { language: targetLanguage, explanations };
+  return { language, explanations };
 }
 
 export function useExplainDocuments() {
@@ -41,6 +66,7 @@ export function useExplainDocuments() {
 }
 
 export function explainErrorMessage(error: unknown) {
+  if (error instanceof TranslatedError) return i18n.t(error.key, error.values);
   if (axios.isAxiosError(error)) {
     const status = error.response?.status;
     const detail = error.response?.data?.detail;

@@ -17,6 +17,7 @@ import {
 import {
   DOCUMENT_EXTENSIONS,
   MAX_DOCUMENT_SIZE_MB,
+  removeDocumentAt,
   validateDocuments,
   type DocumentUploadError,
 } from "@/lib/documents";
@@ -126,6 +127,19 @@ export function Main() {
     setUploadErrors(errors);
   };
 
+  const removeDocument = (index: number) => {
+    if (explainDocuments.isPending) return;
+
+    const next = removeDocumentAt(documents, index);
+    if (next === documents) return;
+
+    explainDocuments.reset();
+    setExplanationsByLang({});
+    setUploadErrors([]);
+    setDocuments(next);
+    if (next.length === 0) setDocumentsOpen(false);
+  };
+
   return (
     <>
       <p id="document-upload-requirements" className="sr-only">
@@ -215,6 +229,7 @@ export function Main() {
                   <DocumentAttachmentsState
                     documents={documents}
                     onAddDocuments={() => fileInputRef.current?.click()}
+                    onRemoveDocument={removeDocument}
                     errors={visibleErrors}
                     explanations={activeExplanations}
                     explanationStatus={explanationStatus}
@@ -245,6 +260,8 @@ export function Main() {
         errors={visibleErrors}
         onClose={closeDocuments}
         onAddDocuments={() => fileInputRef.current?.click()}
+        onRemoveDocument={removeDocument}
+        removeDisabled={explainDocuments.isPending}
       />
     </>
   );

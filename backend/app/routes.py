@@ -7,8 +7,6 @@ POST /explain      – accepts letter text and language, calls the AI service, r
 POST /explain/file – extracts and explains a PDF, DOCX, or TXT upload in the chosen language.
 """
 
-from typing import Literal
-
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, status
 from starlette.concurrency import run_in_threadpool
 

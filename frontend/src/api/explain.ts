@@ -1,4 +1,5 @@
 import { apiRequest } from "@/api/axios";
+import type { Language } from "@/translations";
 
 export type DocumentExplanation = {
   document_type?: string;
@@ -13,13 +14,13 @@ export type DocumentExplanation = {
   disclaimer: string;
 };
 
-export function explainLetter(text: string, language?: string) {
+export function explainLetter(text: string, language?: Language) {
   return apiRequest<DocumentExplanation>("POST", "/explain", { text, language });
 }
 
-export function explainDocument(file: File, language?: string) {
-  const form = new FormData();
-  form.append("file", file);
-  if (language) form.append("language", language);
-  return apiRequest<DocumentExplanation>("POST", "/explain/file", form);
+export function explainFile(file: File, language?: Language) {
+  const body = new FormData();
+  body.append("file", file);
+  if (language) body.append("language", language);
+  return apiRequest<DocumentExplanation>("POST", "/explain/file", body);
 }
