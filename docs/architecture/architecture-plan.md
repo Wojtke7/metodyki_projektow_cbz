@@ -29,7 +29,7 @@ flowchart TB
     subgraph Server ["2. Server (Backend - Trusted Boundary over HTTPS)"]
         API["⚙️ REST API & Upload Validation<br/>Tool: Python + FastAPI"]:::serverNode
         Queue["📨 Background Job Queue & Worker<br/>Tool: Celery + Redis"]:::serverNode
-        Extraction["📄 Document Text Extraction & OCR<br/>Tool: PyMuPDF + OpenCV + Pillow + PaddleOCR"]:::serverNode
+        Extraction["📄 Document Text Extraction & OCR<br/>Tool: PyMuPDF + Pillow + Tesseract (pol)"]:::serverNode
         Masking["🛡️ Sensitive Data (PII) Masking<br/>Masks PESEL, nip, addresses before AI call<br/>Tool: Python PII Sanitizer (Regex / Presidio)"]:::secNode
         EnvSecrets[("🔑 Server Secret Store (API Key)<br/>Stored ONLY on server, never in Page or Git<br/>Tool: Server Environment File (.env)")]:::secNode
         DB[("🗄️ Persistent App & Reminder Storage<br/>No original documents stored<br/>Tool: PostgreSQL + SQLAlchemy + APScheduler")]:::dbNode
@@ -59,12 +59,12 @@ flowchart TB
 ### 1. Flow: `user → page → server → AI → result`
 1. **User:** Uploads an official letter/PDF or pastes text containing sensitive data.
 2. **Page (`React + Vite PWA`):** Sends the input over HTTPS to the backend API without performing any direct calls to the AI provider.
-3. **Server (`Python + FastAPI`, `Celery + Redis`):** Validates the upload, extracts text via `PyMuPDF` (digital PDFs) or `OpenCV + Pillow + PaddleOCR` (scans/photos), and immediately deletes temporary files.
+3. **Server (`Python + FastAPI`, `Celery + Redis`):** Validates the upload, extracts text via `PyMuPDF` (digital PDFs) or `Pillow + Tesseract (pol)` (scans/photos), and closes temporary upload handles after processing.
 4. **AI (`External AI Provider API`):** Processes the sanitized text and returns a plain-language explanation, relevant source passages, action items, and deadlines.
 5. **Result (`React + Vite PWA` + `Browser Speech Synthesis`):** Renders the explanation in an accessible, high-contrast view with text-to-speech support, while optional deadline reminders are persisted via `PostgreSQL + SQLAlchemy + APScheduler`.
 
 ### 2. Sensitive Data Masking (e.g., PESEL) Before Going to AI
-* **Where it happens:** Strictly inside the **Backend Server (`Python + FastAPI / Celery Worker`)**, immediately after text extraction (`PyMuPDF` / `PaddleOCR`) and **before** any outbound HTTP request leaves the server for the external AI API.
+* **Where it happens:** Strictly inside the **Backend Server (`Python + FastAPI / Celery Worker`)**, immediately after text extraction (`PyMuPDF` / `Tesseract`) and **before** any outbound HTTP request leaves the server for the external AI API.
 * **How it works:** The Python PII Sanitizer module scans the extracted text for Polish sensitive identifiers (such as 11-digit **PESEL** numbers, document IDs, bank account numbers, or phone numbers) and replaces them with placeholders (e.g., `03271212345` → `[PESEL_REDACTED]`).
 * **Data hygiene:** Raw document files are deleted immediately after processing, and neither raw text nor OCR output is written to application or CI/CD logs.
 
@@ -79,7 +79,7 @@ flowchart TB
 | **Page (Input & Result)** | `React + Vite (PWA)`, `Browser Speech Synthesis` | Accessible UI, file upload, high-contrast result display, and text-to-speech. |
 | **API Server** | `Python + FastAPI` | REST API endpoints, file upload validation, OpenAPI schema, and response formatting. |
 | **Background Queue** | `Celery + Redis` | Asynchronous execution of OCR and AI analysis without blocking HTTP requests. |
-| **Text Extraction & OCR** | `PyMuPDF`, `OpenCV + Pillow`, `PaddleOCR` | Extracting text from native PDFs and scanned Polish documents/photos. |
+| **Text Extraction & OCR** | `PyMuPDF`, `Pillow`, `Tesseract 5 (pol + osd)` | Extracting text from native PDFs and locally recognizing scanned Polish documents/photos with bounded page and OCR time limits. |
 | **PII Masking Module** | `Python PII Sanitizer (Regex / Presidio)` | Masking PESEL and other sensitive data on the server before calling external AI. |
 | **Secret Storage** | `Server Environment File (.env)` / `GitHub Secrets` | Storing AI API keys and DB credentials strictly outside page code and Git repo. |
 | **Database & Reminders** | `PostgreSQL + SQLAlchemy`, `APScheduler` | Storing deadline reminders and settings without archiving original documents. |

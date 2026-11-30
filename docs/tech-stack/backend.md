@@ -40,7 +40,7 @@ All three options can be built with open-source frameworks and libraries, so no 
 
 FastAPI is the recommended backend framework for the initial version, consistent with the project notes.
 
-- **Python ecosystem:** PaddleOCR, PyMuPDF, OpenCV, and Pillow fit naturally into the same backend language and deployment boundary.
+- **Python ecosystem:** PyMuPDF and Pillow handle native PDF extraction and image preprocessing; Tesseract 5 with Polish language data provides local OCR without a large Python inference runtime.
 - **API integration:** FastAPI supports request validation and produces OpenAPI documentation for frontend development and API testing.
 - **Long-running work:** The proposed Celery and Redis components can handle document-analysis jobs that should not block an HTTP request.
 - **Modular growth:** The API, document extraction, AI integration, and reminder functionality can be separated into modules while remaining in a Python service initially.
@@ -50,7 +50,7 @@ DRF remains a reasonable alternative if the application needs Django's broader b
 
 ## Team skills
 
-The team has a general working familiarity with backend technologies. To implement the proposed stack effectively, we will need to deepen our practical knowledge of OpenCV, OCR and document-processing tools such as PaddleOCR and PyMuPDF, and background processing with Redis and Celery.
+The team has a general working familiarity with backend technologies. To implement the proposed stack effectively, we will need to deepen our practical knowledge of OCR and document-processing tools such as Tesseract, Pillow and PyMuPDF, and background processing with Redis and Celery.
 
 ## Proposed backend components
 
@@ -59,12 +59,14 @@ The team has a general working familiarity with backend technologies. To impleme
 | API framework | Python + FastAPI | Lightweight REST API, validation, async support, and generated OpenAPI documentation. |
 | Relational data | PostgreSQL + SQLAlchemy | Persistent storage for reminders and required application data, accessed through a Python ORM. Do not use it as an archive for original documents. |
 | PDF text extraction | PyMuPDF | Extract text directly from PDFs that already contain a text layer, avoiding OCR when it is not needed. |
-| OCR | PaddleOCR | Recognize text in scanned pages and document photographs, including Polish-language use cases described in the project notes. |
-| Image preprocessing | OpenCV + Pillow | Prepare images for OCR, including appropriate cleanup and image transformations. |
+| OCR | Tesseract 5 (`pol`, `osd`) via `pytesseract` | Local Polish OCR with per-call timeouts and a smaller runtime footprint; the Tesseract executable and language data are separate deployment dependencies. |
+| Image preprocessing | Pillow | Apply EXIF orientation, grayscale, contrast normalization, and OCR orientation correction. |
 | Background processing | Celery + Redis | Queue longer document-analysis jobs and let the API return a job identifier/status rather than hold a request open. |
 | Reminder scheduling | APScheduler + PostgreSQL | Schedule reminder-related work while persisting reminder records so they survive a server restart. |
 | File handling | Python file handling with upload validation | Enforce allowed types and size limits and manage temporary files with explicit cleanup. |
 | Authentication, if accounts are added | JWT over HTTPS | The project notes propose JWT for authenticated accounts; it is only needed if the product introduces accounts or protected user data. |
+
+For US-44, the OCR runtime is Tesseract 5 with Polish (`pol`) and orientation (`osd`) trained data. DevOps must install the native executable and language files; the Python `pytesseract` package alone is not sufficient. OCR is bounded by upload size, page count, and per-operation timeout.
 
 The scheduling and background-job responsibilities should be clearly separated during implementation. For example, Celery can process analysis jobs while the reminder scheduler triggers reminder events. The team should avoid running duplicate schedulers across multiple application instances and should verify that scheduled work is recoverable after restarts.
 

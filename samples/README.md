@@ -32,3 +32,7 @@ Katalog zawiera zestaw 3 przykładowych pism urzędowych i bankowych służącyc
 Pojedynczy przypadek można uruchomić przez `--sample NAZWA_PLIKU`, a adres backendu zmienić przez `--api-url` lub `PROSTEFAKTY_API_URL`.
 
 Przypadek `09_skan_wniosek_ocr.txt` jest transkrypcją tekstu fikcyjnego skanu. Ewaluacja sprawdza jakość wyjaśnienia po OCR, ale nie sprawdza odczytu obrazu; to wymaga zakończenia US-44.
+
+## Próbka obrazu do OCR (US-44)
+
+[`10_skan_wezwanie.png`](10_skan_wezwanie.png) jest fikcyjnym, jednostronicowym skanem używanym do testu OCR. Nie zawiera prawdziwych danych osobowych. Rzeczywisty test OCR wymaga lokalnego Tesseracta 5 z danymi `pol` i `osd`; test automatyczny pomija tę część, gdy silnik nie jest zainstalowany.

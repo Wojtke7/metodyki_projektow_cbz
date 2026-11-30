@@ -90,6 +90,12 @@ class ExplainResponse(BaseModel):
         return coerce_string_list(v)
 
 
+class ExtractedDocumentText(BaseModel):
+    """Text extracted from an uploaded document for user review."""
+
+    text: str = Field(description="Extracted text, ready for user review or correction.")
+
+
 class AskRequest(BaseModel):
     """Body sent to POST /ask to ask a question about a letter."""
 

@@ -22,38 +22,66 @@ from app.documents import (
     MAX_UPLOAD_SIZE_MB,
     MAX_UPLOAD_SIZE_BYTES,
     NoDocumentTextError,
+    OCRProcessingError,
+    OCRTimeoutError,
+    OCRUnavailableError,
     extract_document_text,
 )
 from app.rate_limiter import check_rate_limit
-from app.schemas import AskRequest, AskResponse, ExplainRequest, ExplainResponse
+from app.schemas import AskRequest, AskResponse, ExplainRequest, ExplainResponse, ExtractedDocumentText
 
 router = APIRouter()
 
 
 async def _extract_uploaded_text(file: UploadFile) -> str:
-    content = await file.read(MAX_UPLOAD_SIZE_BYTES + 1)
-    if len(content) > MAX_UPLOAD_SIZE_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"The uploaded file exceeds the {MAX_UPLOAD_SIZE_MB} MB size limit.",
-        )
     try:
-        return await run_in_threadpool(extract_document_text, content)
-    except DocumentTooLargeError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=str(exc),
-        ) from exc
-    except DocumentTypeError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            detail=str(exc),
-        ) from exc
-    except NoDocumentTextError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(exc),
-        ) from exc
+        content = await file.read(MAX_UPLOAD_SIZE_BYTES + 1)
+        if len(content) > MAX_UPLOAD_SIZE_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"The uploaded file exceeds the {MAX_UPLOAD_SIZE_MB} MB size limit.",
+            )
+        try:
+            text = await run_in_threadpool(extract_document_text, content)
+        except DocumentTooLargeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=str(exc),
+            ) from exc
+        except DocumentTypeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail=str(exc),
+            ) from exc
+        except NoDocumentTextError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
+        except OCRUnavailableError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=str(exc),
+            ) from exc
+        except OCRTimeoutError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail=str(exc),
+            ) from exc
+        except OCRProcessingError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(exc),
+            ) from exc
+
+        if len(text) > settings.max_text_length:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"The extracted text exceeds the maximum allowed length of {settings.max_text_length} characters.",
+            )
+        return text
+    finally:
+        await file.close()
 
 
 # ---------------------------------------------------------------------------
@@ -139,6 +167,35 @@ def explain(body: ExplainRequest, request: Request) -> ExplainResponse:
             status_code=502,
             detail=str(exc),
         ) from exc
+
+
+# ---------------------------------------------------------------------------
+# POST /documents/extract-text
+# ---------------------------------------------------------------------------
+
+
+@router.post(
+    "/documents/extract-text",
+    response_model=ExtractedDocumentText,
+    summary="Extract text from a document",
+    description=(
+        "Extracts text from PDF, DOCX, TXT, JPG, or PNG files. Scanned pages "
+        "and photos use local OCR. Returns text for review or correction."
+    ),
+    tags=["Documents"],
+    responses={
+        413: {"description": "Upload, page, image, or extracted-text limit exceeded."},
+        415: {"description": "The file content is not a supported document type."},
+        422: {"description": "The document is invalid, encrypted, or contains no readable text."},
+        429: {"description": "Rate limit exceeded for the client IP address."},
+        503: {"description": "Tesseract or required language data is unavailable."},
+        504: {"description": "OCR exceeded its processing time limit."},
+    },
+)
+async def extract_document(request: Request, file: UploadFile = File(...)) -> ExtractedDocumentText:
+    check_rate_limit(request)
+    text = await _extract_uploaded_text(file)
+    return ExtractedDocumentText(text=text)
 
 
 # ---------------------------------------------------------------------------
@@ -252,26 +309,19 @@ async def ask_file(
     response_model=ExplainResponse,
     summary="Explain an uploaded document",
     description=(
-        "Upload a PDF, DOCX, or TXT document as `file`. The server extracts its "
-        "text temporarily and returns the same explanation as `POST /explain`."
+        "Upload a PDF, DOCX, TXT, JPG, or PNG document as `file`. The server "
+        "extracts text temporarily, performs local OCR on photos and scanned "
+        "PDF pages, and returns the explanation in the requested language."
     ),
     tags=["Explanation"],
     responses={
-        413: {
-            "description": "The upload or extracted document exceeds its size limit.",
-        },
-        415: {
-            "description": "The file content is not a supported PDF, DOCX, or TXT document.",
-        },
-        422: {
-            "description": "No readable text could be extracted from the document or language is unsupported.",
-        },
-        429: {
-            "description": "Rate limit exceeded for the client IP address.",
-        },
-        502: {
-            "description": "The AI service did not respond or returned an unreadable answer.",
-        },
+        413: {"description": "Upload, page, or extracted-text limit exceeded."},
+        415: {"description": "The file content is not a supported document type."},
+        422: {"description": "The document is invalid, unreadable, or the language is unsupported."},
+        429: {"description": "Rate limit exceeded for the client IP address."},
+        502: {"description": "OCR or the AI service failed to process the document."},
+        503: {"description": "Tesseract or required language data is unavailable."},
+        504: {"description": "OCR exceeded its processing time limit."},
     },
 )
 async def explain_file(
@@ -280,10 +330,8 @@ async def explain_file(
     language: str | None = Form(default=None),
 ) -> ExplainResponse:
     """Extract and explain a supported uploaded document."""
-    # Enforce rate limiting per client IP (US-41)
     check_rate_limit(request)
 
-    # Validate language parameter if provided (US-42)
     normalized_language = None
     if language is not None and language.strip():
         clean_lang = language.strip().lower()
@@ -296,29 +344,19 @@ async def explain_file(
 
     try:
         text = await _extract_uploaded_text(file)
-
-        # Also verify extracted text against maximum character limit (US-41)
-        if len(text) > settings.max_text_length:
-            raise HTTPException(
-                status_code=413,
-                detail=f"The extracted text exceeds the maximum allowed length of {settings.max_text_length} characters.",
-            )
-
-        try:
-            return await run_in_threadpool(
-                explain_letter,
-                text,
-                language=normalized_language,
-            )
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=422,
-                detail=str(exc),
-            ) from exc
-        except RuntimeError as exc:
-            raise HTTPException(
-                status_code=502,
-                detail=str(exc),
-            ) from exc
+        return await run_in_threadpool(
+            explain_letter,
+            text,
+            language=normalized_language,
+        )
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
     finally:
         await file.close()
