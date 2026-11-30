@@ -6,6 +6,8 @@ set -euo pipefail
 
 sudo apt-get update
 sudo apt-get install -y nginx python3-venv rsync
+# OCR engine used by the backend (pytesseract is only a wrapper): Polish and orientation data
+sudo apt-get install -y tesseract-ocr tesseract-ocr-pol tesseract-ocr-osd
 
 sudo mkdir -p /opt/prostefakty/backend /opt/prostefakty/deploy /var/www/prostefakty
 sudo chown -R ubuntu:ubuntu /opt/prostefakty /var/www/prostefakty
