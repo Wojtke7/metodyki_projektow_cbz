@@ -11,8 +11,8 @@ backend/
 ├── app/
 │   ├── __init__.py
 │   ├── main.py        # FastAPI application, CORS, router registration
-│   ├── routes.py      # Health, text explanation, upload extraction and explanation
 │   ├── documents.py   # Temporary PDF, DOCX, TXT extraction and local OCR
+│   ├── routes.py      # GET /health, explain, and ask endpoints
 │   ├── schemas.py     # Pydantic request / response models
 │   ├── ai_service.py  # Gemini API client and PII masking entry point
 │   ├── pii.py         # Local Presidio detection and anonymization
@@ -22,12 +22,14 @@ backend/
 
 ## Routes
 
-| Method | Path                    | Description |
-|--------|-------------------------|-------------|
-| GET    | `/health`               | Returns `{"status": "ok"}`. |
-| POST   | `/explain`              | Accepts `{"text": "…"}` and returns a structured explanation. |
-| POST   | `/explain/file`         | Accepts a multipart file and optional `language`; returns a structured explanation. |
-| POST   | `/documents/extract-text` | Accepts a multipart file and returns extracted text for review/correction. |
+| Method | Path                      | Description |
+|--------|---------------------------|-------------|
+| GET    | `/health`                 | Returns `{"status": "ok"}` — confirms the server is up. |
+| POST   | `/explain`                | Accepts `{"text": "…"}` for pasted text. |
+| POST   | `/explain/file`           | Accepts a multipart `file` and optional `language`; returns the same structured explanation. |
+| POST   | `/documents/extract-text` | Accepts a multipart `file` and returns extracted text for review/correction. |
+| POST   | `/ask`                    | Accepts `{"text": "…", "question": "…", "language": "pl"}` for pasted text. |
+| POST   | `/ask/file`               | Accepts one or more multipart `files`, a `question`, and optional `language`; extracts original text before answering. |
 
 Uploads are limited to 10 MB and detected from their content, not their
 filename or declared MIME type. Supported types are PDF, DOCX, UTF-8 TXT, JPG,
@@ -51,6 +53,16 @@ For a document upload:
 ```bash
 curl -X POST http://localhost:8000/explain/file \
      -F "file=@pismo.pdf" \
+     -F "language=pl"
+```
+
+For questions about uploaded documents:
+
+```bash
+curl -X POST http://localhost:8000/ask/file \
+     -F "files=@pismo.pdf" \
+     -F "files=@zalacznik.docx" \
+     -F "question=Jaki jest termin płatności?" \
      -F "language=pl"
 ```
 

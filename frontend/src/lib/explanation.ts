@@ -1,8 +1,12 @@
-import type { DocumentExplanation } from "@/api/explain";
+import type {
+  DocumentExplanation,
+  DocumentQuestionAnswer,
+} from "@/api/explain";
 
 const MISSING_VALUE_PATTERNS = new Set([
   // Polish
   "brak",
+  "nie ma w piśmie",
   "brak w piśmie",
   "brak informacji",
   "brak informacji w piśmie",
@@ -80,4 +84,31 @@ export function extractKeyFacts(
     : explanation.summary.trim();
 
   return { deadlines, amount, summary };
+}
+
+export type NormalizedQuestionAnswer = {
+  answer: string;
+  foundInLetter: boolean;
+  sourcePassages: string[];
+};
+
+export function normalizeQuestionAnswer(
+  response: DocumentQuestionAnswer,
+  notInLetterFallback: string,
+): NormalizedQuestionAnswer {
+  if (!response.found_in_letter || isMissingLetterValue(response.answer)) {
+    return {
+      answer: notInLetterFallback,
+      foundInLetter: false,
+      sourcePassages: [],
+    };
+  }
+
+  return {
+    answer: response.answer.trim(),
+    foundInLetter: true,
+    sourcePassages: (response.source_passages ?? [])
+      .map((item) => item.trim())
+      .filter(Boolean),
+  };
 }

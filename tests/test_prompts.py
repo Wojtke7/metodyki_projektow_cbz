@@ -49,11 +49,27 @@ class TestPrompts(unittest.TestCase):
 
     def test_prompt_loader(self):
         """Verify prompt_loader module correctly imports prompt and schema."""
-        from prompts.prompt_loader import get_system_prompt, get_explanation_schema
+        from prompts.prompt_loader import (
+            get_explanation_schema,
+            get_qa_prompt,
+            get_system_prompt,
+        )
         prompt = get_system_prompt()
+        qa_prompt = get_qa_prompt()
         schema = get_explanation_schema()
         self.assertIn("KRÓTKIE ZDANIA", prompt)
+        self.assertIn("Nie ma w piśmie", qa_prompt)
         self.assertEqual(schema["title"], "ExplanationResponse")
+
+    def test_qa_prompt_enforces_letter_only_and_missing_phrase(self):
+        """US-36: Q&A prompt must enforce answering strictly from the letter and localized missing messages."""
+        qa_path = PROMPTS_DIR / "qa_prompt.txt"
+        self.assertTrue(qa_path.exists(), "prompts/qa_prompt.txt must exist.")
+        content = qa_path.read_text(encoding="utf-8")
+        self.assertIn("WYŁĄCZNIE", content)
+        self.assertIn("Nie ma w piśmie", content)
+        self.assertIn("Not in the letter", content)
+        self.assertIn("Немає в листі", content)
 
     def test_schema_saved_in_repository(self):
         """Structured output schema must exist and be valid JSON Schema."""

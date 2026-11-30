@@ -1,13 +1,28 @@
-import { ArrowUp, Banknote, Calendar, Download, Info } from "lucide-react";
+import { ArrowUp, Banknote, Calendar, Download, Info, Loader2 } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { DocumentExplanation } from "@/api/explain";
 import { DocumentAttachmentPreview } from "@/components/DocumentAttachmentPreview";
 import { DocumentCard } from "@/components/DocumentCard";
 import { Button } from "@/components/ui/button";
+import {
+  askErrorMessage,
+  useAskDocuments,
+} from "@/hooks/useExplainDocuments";
 import { downloadDeadlineCalendar, parseDeadlineDate } from "@/lib/calendar";
-import { extractKeyFacts } from "@/lib/explanation";
+import { extractKeyFacts, normalizeQuestionAnswer } from "@/lib/explanation";
 import { cn } from "@/lib/utils";
+
+type QuestionEntry = {
+  id: string;
+  question: string;
+  answer: string | null;
+  foundInLetter: boolean;
+  sourcePassages: string[];
+  error: string | null;
+  isPending: boolean;
+};
 
 export function DocumentExplainedState({
   documents,
@@ -17,6 +32,83 @@ export function DocumentExplainedState({
   explanations: DocumentExplanation[];
 }) {
   const { t } = useTranslation();
+  const [question, setQuestion] = useState("");
+  const [entries, setEntries] = useState<QuestionEntry[]>([]);
+  const askDocuments = useAskDocuments();
+  const qaEndRef = useRef<HTMLDivElement>(null);
+
+  const trimmedQuestion = question.trim();
+  const canSubmit =
+    trimmedQuestion.length > 0 &&
+    documents.length > 0 &&
+    !askDocuments.isPending;
+
+  const scrollQaIntoView = () => {
+    requestAnimationFrame(() => {
+      qaEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    });
+  };
+
+  const handleAskSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!canSubmit) return;
+
+    const entryId = `${Date.now()}-${entries.length}`;
+    const askedQuestion = trimmedQuestion;
+    setQuestion("");
+    setEntries((previous) => [
+      ...previous,
+      {
+        id: entryId,
+        question: askedQuestion,
+        answer: null,
+        foundInLetter: true,
+        sourcePassages: [],
+        error: null,
+        isPending: true,
+      },
+    ]);
+    scrollQaIntoView();
+
+    try {
+      const response = await askDocuments.mutateAsync({
+        files: documents,
+        question: askedQuestion,
+      });
+      const normalized = normalizeQuestionAnswer(
+        response,
+        t("explain.notInLetter"),
+      );
+      setEntries((previous) =>
+        previous.map((entry) =>
+          entry.id === entryId
+            ? {
+                ...entry,
+                answer: normalized.answer,
+                foundInLetter: normalized.foundInLetter,
+                sourcePassages: normalized.sourcePassages,
+                isPending: false,
+              }
+            : entry,
+        ),
+      );
+    } catch (error) {
+      const message = askErrorMessage(error);
+      setEntries((previous) =>
+        previous.map((entry) =>
+          entry.id === entryId
+            ? {
+                ...entry,
+                error: message,
+                isPending: false,
+              }
+            : entry,
+        ),
+      );
+    } finally {
+      scrollQaIntoView();
+    }
+  };
 
   return (
     <section
@@ -90,6 +182,81 @@ export function DocumentExplainedState({
               );
             })}
           </div>
+
+          {entries.length > 0 && (
+            <section
+              aria-label={t("explain.qaTitle")}
+              className="mt-8 space-y-4 border-t border-border pt-6 lg:mt-10"
+            >
+              <h3 className="text-[15px] leading-6 text-muted-foreground">
+                {t("explain.qaTitle")}
+              </h3>
+              <div className="space-y-4">
+                {entries.map((entry) => (
+                  <div key={entry.id} className="space-y-2.5">
+                    <div className="flex justify-end">
+                      <p className="max-w-[85%] rounded-2xl bg-primary px-4 py-2.5 text-[15px] leading-relaxed text-primary-foreground wrap-anywhere">
+                        {entry.question}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-border bg-card/70 px-4 py-3">
+                      {entry.isPending ? (
+                        <p
+                          role="status"
+                          className="flex items-center gap-2 text-[15px] text-muted-foreground"
+                        >
+                          <Loader2
+                            aria-hidden="true"
+                            className="size-4 animate-spin text-primary"
+                          />
+                          <span>{t("explain.asking")}</span>
+                        </p>
+                      ) : entry.error ? (
+                        <p
+                          role="alert"
+                          className="text-[15px] leading-relaxed text-destructive wrap-anywhere"
+                        >
+                          {entry.error}
+                        </p>
+                      ) : (
+                        <>
+                          <p
+                            className={cn(
+                              "text-[16px] leading-[26px] whitespace-pre-wrap wrap-anywhere",
+                              entry.foundInLetter
+                                ? "text-foreground"
+                                : "text-muted-foreground",
+                            )}
+                          >
+                            {entry.foundInLetter
+                              ? entry.answer
+                              : t("explain.notInLetter")}
+                          </p>
+                          {entry.foundInLetter &&
+                            entry.sourcePassages.length > 0 && (
+                              <div className="mt-3 border-t border-border/70 pt-2.5">
+                                <p className="text-[12px] font-bold tracking-wide text-muted-foreground uppercase">
+                                  {t("explain.answerSource")}
+                                </p>
+                                <ul className="mt-1 list-disc space-y-1 pl-5 text-[14px] leading-relaxed text-muted-foreground">
+                                  {entry.sourcePassages.map((passage, idx) => (
+                                    <li key={idx} className="wrap-anywhere">
+                                      {passage}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div ref={qaEndRef} />
+            </section>
+          )}
+
           <aside
             role="note"
             aria-label={t("explain.disclaimerTitle")}
@@ -104,22 +271,28 @@ export function DocumentExplainedState({
         </div>
       </div>
       <div className="chat-composer-overlay pointer-events-none relative z-10 col-start-1 row-start-1 w-full self-end px-[var(--chat-inset)] pt-[64px] pb-3 lg:pb-[var(--chat-inset)]">
-        <div className="chat-composer pointer-events-auto relative mx-auto flex w-full max-w-[680px] min-w-0 items-center gap-[8px] rounded-full py-[4px] pr-[4px] pl-[16px] focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-ring">
+        <form
+          onSubmit={handleAskSubmit}
+          className="chat-composer pointer-events-auto relative mx-auto flex w-full max-w-[680px] min-w-0 items-center gap-[8px] rounded-full py-[4px] pr-[4px] pl-[16px] focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-ring"
+        >
           <input
             type="text"
+            value={question}
+            onChange={(event) => setQuestion(event.currentTarget.value)}
             aria-label={t("explain.ask")}
             placeholder={t("explain.askPlaceholder")}
             className="min-h-9 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground"
           />
           <Button
-            type="button"
+            type="submit"
+            disabled={!canSubmit}
             aria-label={t("explain.send")}
             size="icon"
             className="mr-1 size-[36px] rounded-full"
           >
             <ArrowUp aria-hidden="true" className="size-[24px]" />
           </Button>
-        </div>
+        </form>
       </div>
     </section>
   );
