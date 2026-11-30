@@ -9,6 +9,9 @@ EnvironmentFile=/opt/prostefakty/.env
 ExecStart=/opt/prostefakty/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 Restart=always
 RestartSec=3
+# Resource limits so that OCR cannot starve nginx and the system (instance: 2 vCPU, ~4 GB RAM)
+MemoryMax=2G
+CPUQuota=150%
 
 [Install]
 WantedBy=multi-user.target
