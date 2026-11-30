@@ -1,10 +1,18 @@
-"""Pydantic schemas for /explain request and response bodies."""
+"""Pydantic schemas for /explain and /ask request and response bodies."""
 
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
 MAX_TEXT_LENGTH = 50_000
+SupportedLanguage = Literal["pl", "en", "uk"]
+
+
+def coerce_string_list(value):
+    """Coerce a single string value into a one-element list for resilient AI parsing."""
+    if isinstance(value, str):
+        return [value.strip()] if value.strip() else []
+    return value
 
 
 class ExplainRequest(BaseModel):
@@ -79,6 +87,44 @@ class ExplainResponse(BaseModel):
     @field_validator("source_passages", "action_checklist", "deadlines", mode="before")
     @classmethod
     def ensure_list(cls, v):
-        if isinstance(v, str):
-            return [v.strip()] if v.strip() else []
-        return v
+        return coerce_string_list(v)
+
+
+class AskRequest(BaseModel):
+    """Body sent to POST /ask to ask a question about a letter."""
+
+    text: str = Field(
+        ...,
+        min_length=1,
+        description="The full text of the official letter or document.",
+    )
+    question: str = Field(
+        ...,
+        min_length=1,
+        description="The question about the letter.",
+    )
+    language: SupportedLanguage = Field(
+        default="pl",
+        description="Target response language: pl, en, or uk.",
+    )
+
+
+class AskResponse(BaseModel):
+    """Structured Q&A answer returned by POST /ask and POST /ask/file."""
+
+    answer: str = Field(
+        description="Plain-language answer grounded strictly in the letter, or a localized 'not in the letter' message.",
+    )
+    found_in_letter: bool = Field(
+        default=True,
+        description="Whether the answer was found in the letter.",
+    )
+    source_passages: list[str] = Field(
+        default_factory=list,
+        description="Verbatim quotes from the letter supporting the answer.",
+    )
+
+    @field_validator("source_passages", mode="before")
+    @classmethod
+    def ensure_list(cls, v):
+        return coerce_string_list(v)

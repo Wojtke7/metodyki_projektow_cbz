@@ -48,6 +48,10 @@
     "ask": "Zapytaj o dokumenty",
     "askPlaceholder": "Zapytaj o dokumenty...",
     "send": "Wyślij pytanie",
+    "qaTitle": "Pytania do pisma",
+    "asking": "Szukam odpowiedzi w piśmie…",
+    "notInLetter": "Nie ma w piśmie",
+    "answerSource": "Fragment z pisma",
     "actions": "Co zrobić",
     "deadlines": "Terminy",
     "passages": "Fragmenty z pisma",
@@ -72,6 +76,7 @@
     "tooLarge": "„{{name}}”: plik przekracza maksymalny rozmiar {{maxSize}} MB.",
     "noText": "„{{name}}”: brak tekstu do wyjaśnienia.",
     "offline": "Nie można połączyć się z serwerem.",
-    "explainFailed": "Nie udało się wyjaśnić dokumentów."
+    "explainFailed": "Nie udało się wyjaśnić dokumentów.",
+    "askFailed": "Nie udało się uzyskać odpowiedzi na pytanie."
   }
 }
