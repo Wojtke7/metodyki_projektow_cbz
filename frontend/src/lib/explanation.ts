@@ -24,6 +24,9 @@ const MISSING_VALUE_PATTERNS = new Set([
   "nie podano",
   "nie wskazano",
   "nie określono",
+  "brak działań",
+  "brak wymaganych działań",
+  "brak koniecznych działań",
   // English
   "missing in the letter",
   "not in the letter",
@@ -35,6 +38,10 @@ const MISSING_VALUE_PATTERNS = new Set([
   "no deadlines in the letter",
   "no amount",
   "no amount in the letter",
+  "no action",
+  "no actions",
+  "no action required",
+  "no actions required",
   "none",
   "n/a",
   // Ukrainian
@@ -46,6 +53,8 @@ const MISSING_VALUE_PATTERNS = new Set([
   "немає терміну в листі",
   "немає суми",
   "немає суми в листі",
+  "немає дій",
+  "немає необхідних дій",
 ]);
 
 function normalizeForSentinelCheck(value: string) {
@@ -84,6 +93,14 @@ export function extractKeyFacts(
     : explanation.summary.trim();
 
   return { deadlines, amount, summary };
+}
+
+export function extractActionChecklist(
+  actionChecklist: string[] | null | undefined,
+): string[] {
+  return (actionChecklist ?? [])
+    .map((item) => item.trim())
+    .filter((item) => !isMissingLetterValue(item));
 }
 
 export type NormalizedQuestionAnswer = {
