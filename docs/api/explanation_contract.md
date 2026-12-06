@@ -43,7 +43,7 @@ Content-Type: **`application/json`**
 | `explanation` | `string` | Plain-language explanation in short sentences (max 10–15 words per sentence) without legal jargon. | *Required* |
 | `payment_info` | `string` | How to pay: bank account number, amount, payment method. | `"Brak informacji w piśmie"` |
 | `consequences` | `string` | Consequences of inaction (e.g. bailiff, statutory interest, account freeze). **Included ONLY if explicitly mentioned in the original document.** | `"Brak informacji w piśmie"` |
-| `action_checklist` | `string[]` | 1–5 concrete, ordered steps the recipient must take. If none: `["Brak wymaganych działań"]`. | `[]` |
+| `action_checklist` | `string[]` | 1–5 concrete, ordered steps the recipient must take. The frontend can display this structured list one step at a time. If none: `["Brak wymaganych działań"]`. | `[]` |
 | `deadlines` | `string[]` | Relevant deadlines (exact date or relative term). If none: `["Brak terminu w piśmie"]`. | `[]` |
 | `amount` | `string` | Total amount with currency (e.g. `"1 308,00 zł"`). If none: `"Brak kwoty w piśmie"`. | `""` |
 | `source_passages` | `string[]` | Verbatim text snippets from the original document supporting the explanation. | `[]` |
