@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   extractActionChecklist,
+  extractActionSteps,
   extractKeyFacts,
   isMissingLetterValue,
   normalizeQuestionAnswer,
@@ -9,6 +10,17 @@ import {
 import i18n from "../src/translations";
 
 describe("key facts extraction", () => {
+  test("normalizes checklist steps and omits the no-action placeholder", () => {
+    expect(
+      extractActionSteps([
+        "  Zapłać wskazaną kwotę. ",
+        "Brak wymaganych działań",
+        " ",
+        "Zachowaj potwierdzenie.",
+      ]),
+    ).toEqual(["Zapłać wskazaną kwotę.", "Zachowaj potwierdzenie."]);
+  });
+
   test("extracts trimmed deadlines, amount, and summary when present", () => {
     expect(
       extractKeyFacts({
@@ -83,6 +95,11 @@ describe("key facts and disclaimer translations", () => {
 
     const keys = [
       "explain.keyFacts",
+      "explain.stepByStepAction",
+      "explain.stepByStep",
+      "explain.stepProgress",
+      "explain.back",
+      "explain.next",
       "explain.summary",
       "explain.deadline",
       "explain.downloadReminder",
@@ -96,6 +113,15 @@ describe("key facts and disclaimer translations", () => {
       "explain.notInLetter",
       "explain.qaTitle",
       "explain.asking",
+      "explain.startListening",
+      "explain.stopListening",
+      "explain.listening",
+      "explain.audioNotSaved",
+      "explain.speechError",
+      "explain.speechPermissionDenied",
+      "explain.speechNoMicrophone",
+      "explain.speechNetworkError",
+      "explain.speechNoSpeech",
       "explain.answerSource",
       "explain.disclaimerTitle",
       "explain.disclaimer",
