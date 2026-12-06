@@ -5,8 +5,10 @@ import {
   Download,
   Info,
   Loader2,
+  Mic,
+  MicOff,
 } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { DocumentExplanation } from "@/api/explain";
@@ -33,6 +35,38 @@ type QuestionEntry = {
   isPending: boolean;
 };
 
+type SpeechRecognitionResult = { transcript: string };
+type SpeechRecognitionResultEvent = {
+  results: ArrayLike<ArrayLike<SpeechRecognitionResult>>;
+};
+type SpeechRecognitionErrorEvent = { error: string };
+type SpeechRecognitionInstance = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: SpeechRecognitionResultEvent) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
+type SpeechRecognitionWindow = Window & {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+};
+
+function getSpeechRecognitionConstructor():
+  | SpeechRecognitionConstructor
+  | undefined {
+  if (typeof window === "undefined") return undefined;
+  const browserWindow = window as SpeechRecognitionWindow;
+  return (
+    browserWindow.SpeechRecognition ?? browserWindow.webkitSpeechRecognition
+  );
+}
+
 export function DocumentExplainedState({
   documents,
   explanations,
@@ -40,17 +74,90 @@ export function DocumentExplainedState({
   documents: File[];
   explanations: DocumentExplanation[];
 }) {
-  const { t } = useTranslation();
+  const { i18n, t } = useTranslation();
   const [question, setQuestion] = useState("");
   const [entries, setEntries] = useState<QuestionEntry[]>([]);
+  const [isListening, setIsListening] = useState(false);
+  const [speechError, setSpeechError] = useState("");
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const askDocuments = useAskDocuments();
   const qaEndRef = useRef<HTMLDivElement>(null);
+  const SpeechRecognition = getSpeechRecognitionConstructor();
 
   const trimmedQuestion = question.trim();
   const canSubmit =
     trimmedQuestion.length > 0 &&
     documents.length > 0 &&
+    !isListening &&
     !askDocuments.isPending;
+
+  useEffect(
+    () => () => {
+      const recognition = recognitionRef.current;
+      recognitionRef.current = null;
+      if (recognition) {
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.onend = null;
+        recognition.abort();
+      }
+    },
+    [],
+  );
+
+  const stopListening = () => recognitionRef.current?.stop();
+
+  const startListening = () => {
+    if (!SpeechRecognition) return;
+
+    setSpeechError("");
+    try {
+      const recognition = new SpeechRecognition();
+      const language = i18n.resolvedLanguage;
+      recognition.lang =
+        language === "en" ? "en-US" : language === "uk" ? "uk-UA" : "pl-PL";
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.onresult = (event) => {
+        const transcript = Array.from(event.results, (result) =>
+          result[0]?.transcript.trim(),
+        )
+          .filter(Boolean)
+          .join(" ");
+        setQuestion(transcript);
+      };
+      recognition.onerror = (event) => {
+        const errorMessage =
+          event.error === "not-allowed" ||
+          event.error === "service-not-allowed"
+            ? t("explain.speechPermissionDenied")
+            : event.error === "audio-capture"
+              ? t("explain.speechNoMicrophone")
+              : event.error === "network"
+                ? t("explain.speechNetworkError")
+                : event.error === "no-speech"
+                  ? t("explain.speechNoSpeech")
+                  : t("explain.speechError");
+        setSpeechError(errorMessage);
+        setIsListening(false);
+        recognitionRef.current = null;
+      };
+      recognition.onend = () => {
+        if (recognitionRef.current === recognition) {
+          recognitionRef.current = null;
+          setIsListening(false);
+        }
+      };
+
+      recognitionRef.current = recognition;
+      setIsListening(true);
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      setIsListening(false);
+      setSpeechError(t("explain.speechError"));
+    }
+  };
 
   const scrollQaIntoView = () => {
     requestAnimationFrame(() => {
@@ -292,6 +399,28 @@ export function DocumentExplainedState({
             placeholder={t("explain.askPlaceholder")}
             className="min-h-9 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground"
           />
+          {SpeechRecognition && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={
+                isListening
+                  ? t("explain.stopListening")
+                  : t("explain.startListening")
+              }
+              aria-pressed={isListening}
+              onClick={isListening ? stopListening : startListening}
+              disabled={askDocuments.isPending && !isListening}
+              className="size-[36px] shrink-0 rounded-full"
+            >
+              {isListening ? (
+                <MicOff aria-hidden="true" className="size-[20px]" />
+              ) : (
+                <Mic aria-hidden="true" className="size-[20px]" />
+              )}
+            </Button>
+          )}
           <Button
             type="submit"
             disabled={!canSubmit}
@@ -302,6 +431,17 @@ export function DocumentExplainedState({
             <ArrowUp aria-hidden="true" className="size-[24px]" />
           </Button>
         </form>
+        {SpeechRecognition && (
+          <div className="pointer-events-auto mx-auto mt-1 w-full max-w-[680px] px-4 text-center text-[12px] leading-relaxed text-muted-foreground">
+            {isListening ? (
+              <p role="status">{t("explain.listening")}</p>
+            ) : speechError ? (
+              <p role="alert">{speechError}</p>
+            ) : (
+              <p>{t("explain.audioNotSaved")}</p>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );
