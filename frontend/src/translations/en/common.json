@@ -19,6 +19,9 @@
     "label": "Language"
   },
   "upload": {
+    "inputMode": "How to add a letter",
+    "modeUpload": "Upload a file",
+    "modePaste": "Paste text",
     "dropHere": "Drop files here to upload",
     "addDocuments": "Add documents",
     "addDocument": "Add document",
@@ -29,6 +32,14 @@
     "someRejected": "Some files were not added",
     "addedDocuments": "Added documents",
     "close": "Close"
+  },
+  "paste": {
+    "label": "Letter text",
+    "placeholder": "Paste the letter text here...",
+    "submit": "Explain text",
+    "fileName": "Pasted text.txt",
+    "empty": "Paste the letter text before submitting.",
+    "tooLong": "Text exceeds the {{maxLength}} character limit. Shorten it and try again."
   },
   "explain": {
     "action": "Explain documents",
