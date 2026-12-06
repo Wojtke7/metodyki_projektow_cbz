@@ -3,9 +3,11 @@ import { describe, expect, test } from "bun:test";
 import {
   explainBackendErrorKey,
   MAX_DOCUMENT_SIZE_MB,
+  MAX_PASTED_TEXT_LENGTH,
   removeDocumentAt,
   TranslatedError,
   validateDocuments,
+  validatePastedText,
 } from "../src/lib/documents";
 import i18n from "../src/translations";
 import { explainErrorMessage } from "../src/hooks/useExplainDocuments";
@@ -100,6 +102,23 @@ describe("document upload validation", () => {
 
   test("handles an empty selection without errors", () => {
     expect(validateDocuments([])).toEqual({ accepted: [], errors: [] });
+  });
+});
+
+describe("pasted letter validation", () => {
+  test("rejects empty or whitespace-only text", () => {
+    expect(validatePastedText("")).toBe("empty");
+    expect(validatePastedText(" \n\t ")).toBe("empty");
+  });
+
+  test("accepts text at the backend character limit", () => {
+    expect(validatePastedText("a".repeat(MAX_PASTED_TEXT_LENGTH))).toBeNull();
+  });
+
+  test("rejects text above the backend character limit", () => {
+    expect(validatePastedText("a".repeat(MAX_PASTED_TEXT_LENGTH + 1))).toBe(
+      "tooLong",
+    );
   });
 });
 
