@@ -1,17 +1,26 @@
-import { ArrowUp, Banknote, Calendar, Download, Info, Loader2 } from "lucide-react";
+import {
+  ArrowUp,
+  Banknote,
+  Calendar,
+  Download,
+  Info,
+  Loader2,
+} from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { DocumentExplanation } from "@/api/explain";
 import { DocumentAttachmentPreview } from "@/components/DocumentAttachmentPreview";
 import { DocumentCard } from "@/components/DocumentCard";
+import { StepByStepDialog } from "@/components/StepByStepDialog";
 import { Button } from "@/components/ui/button";
-import {
-  askErrorMessage,
-  useAskDocuments,
-} from "@/hooks/useExplainDocuments";
+import { askErrorMessage, useAskDocuments } from "@/hooks/useExplainDocuments";
 import { downloadDeadlineCalendar, parseDeadlineDate } from "@/lib/calendar";
-import { extractKeyFacts, normalizeQuestionAnswer } from "@/lib/explanation";
+import {
+  extractActionSteps,
+  extractKeyFacts,
+  normalizeQuestionAnswer,
+} from "@/lib/explanation";
 import { cn } from "@/lib/utils";
 
 type QuestionEntry = {
@@ -391,27 +400,51 @@ function ExplanationDetails({
   explanation: DocumentExplanation;
 }) {
   const { t } = useTranslation();
+  const steps = extractActionSteps(explanation.action_checklist);
+  const { deadlines, amount } = extractKeyFacts(explanation);
   const sections = [
-    [t("explain.actions"), explanation.action_checklist],
-    [t("explain.passages"), explanation.source_passages],
+    { id: "actions", title: t("explain.actions"), items: steps },
+    {
+      id: "passages",
+      title: t("explain.passages"),
+      items: explanation.source_passages,
+    },
   ] as const;
-  const visibleSections = sections.filter(([, items]) => items.length > 0);
+  const visibleSections = sections.filter(({ items }) => items.length > 0);
   if (visibleSections.length === 0) return null;
 
   return (
     <div className="col-span-2 space-y-4 text-[16px] leading-[26px] lg:col-span-1 lg:@[360px]:col-span-2 lg:@[500px]:text-[18px]">
-      {visibleSections.map(([title, items]) => (
-        <div key={title}>
+      {visibleSections.map(({ id, title, items }) => (
+        <div key={id}>
           <h4 className="text-[15px] leading-6 text-muted-foreground">
             {title}
           </h4>
-          <ul className="mt-1 list-disc space-y-1 pl-5">
-            {items.map((item, index) => (
-              <li key={index} className="wrap-anywhere">
-                {item}
-              </li>
-            ))}
-          </ul>
+          {id === "actions" ? (
+            <ol className="mt-1 list-decimal space-y-1 pl-5">
+              {items.map((item, index) => (
+                <li key={index} className="wrap-anywhere">
+                  {item}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              {items.map((item, index) => (
+                <li key={index} className="wrap-anywhere">
+                  {item}
+                </li>
+              ))}
+            </ul>
+          )}
+          {id === "actions" && (
+            <StepByStepDialog
+              key={steps.join("\n")}
+              steps={steps}
+              deadlines={deadlines}
+              amount={amount}
+            />
+          )}
         </div>
       ))}
     </div>
