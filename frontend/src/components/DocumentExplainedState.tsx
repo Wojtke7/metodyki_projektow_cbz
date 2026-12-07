@@ -1,9 +1,12 @@
 import {
   ArrowUp,
   Banknote,
+  Bell,
   Calendar,
-  Download,
+  CalendarPlus,
+  Check,
   Info,
+  ListChecks,
   Loader2,
   Mic,
   MicOff,
@@ -20,7 +23,11 @@ import { StepByStepDialog } from "@/components/StepByStepDialog";
 import { Button } from "@/components/ui/button";
 import { askErrorMessage, useAskDocuments } from "@/hooks/useExplainDocuments";
 import { useSettings, useSpeakingId } from "@/hooks/useSettings";
-import { downloadDeadlineCalendar, parseDeadlineDate } from "@/lib/calendar";
+import {
+  buildDeadlineReminderPreview,
+  downloadDeadlineCalendar,
+  type DeadlineCalendarDetails,
+} from "@/lib/calendar";
 import {
   extractActionSteps,
   extractKeyFacts,
@@ -71,8 +78,7 @@ type SpeechRecognitionWindow = Window & {
 };
 
 function getSpeechRecognitionConstructor():
-  | SpeechRecognitionConstructor
-  | undefined {
+  SpeechRecognitionConstructor | undefined {
   if (typeof window === "undefined") return undefined;
   const browserWindow = window as SpeechRecognitionWindow;
   return (
@@ -146,8 +152,7 @@ export function DocumentExplainedState({
       };
       recognition.onerror = (event) => {
         const errorMessage =
-          event.error === "not-allowed" ||
-          event.error === "service-not-allowed"
+          event.error === "not-allowed" || event.error === "service-not-allowed"
             ? t("explain.speechPermissionDenied")
             : event.error === "audio-capture"
               ? t("explain.speechNoMicrophone")
@@ -270,6 +275,7 @@ export function DocumentExplainedState({
                 : rawExplanation;
               const { deadlines, amount, summary } =
                 extractKeyFacts(explanation);
+              const actions = extractActionSteps(explanation.action_checklist);
               const missingLabel = t("explain.missingInLetter");
               const explanationText = explanation.explanation.trim();
               const docSpeechId = `doc-${index}`;
@@ -355,7 +361,12 @@ export function DocumentExplainedState({
                       </p>
                     </div>
                   </div>
-                  <ExplanationKeyFacts deadlines={deadlines} amount={amount} />
+                  <ExplanationKeyFacts
+                    deadlines={deadlines}
+                    amount={amount}
+                    actions={actions}
+                    summary={summary}
+                  />
                   {explanationText && (
                     <div className="col-span-2 lg:col-span-1 lg:@[360px]:col-span-2">
                       <h4 className="text-[0.85rem] leading-snug text-muted-foreground">
@@ -597,12 +608,58 @@ export function DocumentExplainedState({
 function ExplanationKeyFacts({
   deadlines,
   amount,
+  actions,
+  summary,
 }: {
   deadlines: string[];
   amount: string | null;
+  actions: string[];
+  summary: string | null;
 }) {
   const { t } = useTranslation();
   const missingLabel = t("explain.missingInLetter");
+  const [downloadedIndex, setDownloadedIndex] = useState<number | null>(null);
+  const resetTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current);
+      }
+    };
+  }, []);
+
+  const reminderLabels = {
+    deadline: t("explain.deadline"),
+    amount: t("explain.amount"),
+    actions: t("explain.actions"),
+    summary: t("explain.summary"),
+  };
+
+  const reminders = deadlines
+    .map((deadline) => {
+      const input: DeadlineCalendarDetails = {
+        deadline,
+        amount,
+        actions,
+        summary,
+        labels: reminderLabels,
+      };
+      const preview = buildDeadlineReminderPreview(input);
+      return preview ? { input, preview } : null;
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const handleDownload = (index: number, input: DeadlineCalendarDetails) => {
+    if (!downloadDeadlineCalendar(input)) return;
+    setDownloadedIndex(index);
+    if (resetTimerRef.current !== null) {
+      window.clearTimeout(resetTimerRef.current);
+    }
+    resetTimerRef.current = window.setTimeout(() => {
+      setDownloadedIndex((current) => (current === index ? null : current));
+    }, 2500);
+  };
 
   return (
     <section
@@ -629,32 +686,10 @@ function ExplanationKeyFacts({
             {deadlines.length === 0 ? (
               missingLabel
             ) : (
-              <ul className="space-y-2">
-                {deadlines.map((deadline, index) => {
-                  const hasDate = parseDeadlineDate(deadline) !== null;
-                  return (
-                    <li
-                      key={index}
-                      className="flex flex-wrap items-center gap-x-2 gap-y-1"
-                    >
-                      <span>{deadline}</span>
-                      {hasDate && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          aria-label={t("explain.downloadReminderFor", {
-                            deadline,
-                          })}
-                          onClick={() => downloadDeadlineCalendar(deadline)}
-                        >
-                          <Download aria-hidden="true" />
-                          {t("explain.downloadReminder")}
-                        </Button>
-                      )}
-                    </li>
-                  );
-                })}
+              <ul className="space-y-1.5">
+                {deadlines.map((deadline, index) => (
+                  <li key={index}>{deadline}</li>
+                ))}
               </ul>
             )}
           </dd>
@@ -677,6 +712,99 @@ function ExplanationKeyFacts({
           </dd>
         </div>
       </dl>
+
+      {reminders.length > 0 && (
+        <div className="mt-3.5 space-y-2.5 border-t border-border/80 pt-3.5">
+          {reminders.map(({ input, preview }, index) => {
+            const isDownloaded = downloadedIndex === index;
+            return (
+              <div
+                key={`${preview.formattedDate}-${index}`}
+                className="rounded-2xl border border-border bg-secondary/50 px-3.5 py-3 dark:bg-secondary/35"
+              >
+                <div className="flex flex-col gap-3 @[460px]:flex-row @[460px]:items-center @[460px]:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-primary"
+                    >
+                      <CalendarPlus className="size-[18px]" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[0.72rem] leading-snug font-bold tracking-wide text-muted-foreground uppercase">
+                        {t("explain.reminderHeading")}
+                      </p>
+                      <p className="mt-0.5 text-[0.85rem] leading-snug font-bold text-foreground wrap-anywhere">
+                        {preview.title}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[0.75rem] leading-snug">
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-card px-2 py-0.5 font-bold text-foreground">
+                          <Calendar
+                            aria-hidden="true"
+                            className="size-3.5 text-primary"
+                          />
+                          {preview.formattedDate}
+                        </span>
+                        {preview.amount && (
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-card px-2 py-0.5 font-bold text-foreground">
+                            <Banknote
+                              aria-hidden="true"
+                              className="size-3.5 text-primary"
+                            />
+                            {preview.amount}
+                          </span>
+                        )}
+                        {preview.actions.length > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-card px-2 py-0.5 text-foreground">
+                            <ListChecks
+                              aria-hidden="true"
+                              className="size-3.5 text-primary"
+                            />
+                            {t("explain.reminderActionCount", {
+                              count: preview.actions.length,
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full @[460px]:w-auto"
+                      aria-label={t("explain.downloadReminderFor", {
+                        deadline: preview.deadline,
+                      })}
+                      onClick={() => handleDownload(index, input)}
+                    >
+                      {isDownloaded ? (
+                        <>
+                          <Check aria-hidden="true" className="text-primary" />
+                          {t("explain.reminderDownloaded")}
+                        </>
+                      ) : (
+                        <>
+                          <CalendarPlus aria-hidden="true" />
+                          {t("explain.downloadReminder")}
+                        </>
+                      )}
+                    </Button>
+                    <p className="inline-flex items-center gap-1 text-[0.72rem] leading-snug text-muted-foreground">
+                      <Bell
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 text-primary"
+                      />
+                      <span>{t("explain.reminderAlertBefore")}</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
