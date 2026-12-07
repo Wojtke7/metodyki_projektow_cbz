@@ -25,6 +25,8 @@ const MISSING_VALUE_PATTERNS = new Set([
   "nie podano",
   "nie wskazano",
   "nie określono",
+  "brak działań",
+  "brak koniecznych działań",
   // English
   "missing in the letter",
   "not in the letter",
@@ -36,6 +38,9 @@ const MISSING_VALUE_PATTERNS = new Set([
   "no deadlines in the letter",
   "no amount",
   "no amount in the letter",
+  "no action",
+  "no actions",
+  "no action required",
   "no actions required",
   "none",
   "n/a",
@@ -48,6 +53,8 @@ const MISSING_VALUE_PATTERNS = new Set([
   "немає терміну в листі",
   "немає суми",
   "немає суми в листі",
+  "немає дій",
+  "немає необхідних дій",
   "дій не потрібно",
 ]);
 
@@ -89,8 +96,10 @@ export function extractKeyFacts(
   return { deadlines, amount, summary };
 }
 
-export function extractActionSteps(actionChecklist: string[]) {
-  return actionChecklist
+export function extractActionSteps(
+  actionChecklist: string[] | null | undefined,
+): string[] {
+  return (actionChecklist ?? [])
     .map((step) => step.trim())
     .filter((step) => !isMissingLetterValue(step));
 }

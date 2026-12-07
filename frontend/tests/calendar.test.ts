@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { buildDeadlineCalendar, parseDeadlineDate } from "../src/lib/calendar";
+import {
+  buildDeadlineCalendar,
+  buildDeadlineReminderPreview,
+  parseDeadlineDate,
+} from "../src/lib/calendar";
 
 const now = new Date(Date.UTC(2026, 10, 24, 10, 0, 0));
 
@@ -80,5 +84,88 @@ describe("deadline calendar file", () => {
 
   test("returns no file when the deadline has no date", () => {
     expect(buildDeadlineCalendar("7 dni od doręczenia", now)).toBeNull();
+  });
+
+  test("includes action, amount, structured description, and VALARM when facts are present", () => {
+    const file = buildDeadlineCalendar(
+      {
+        deadline: "Do 30 listopada 2026 r.",
+        amount: "430,50 zł",
+        actions: [
+          "Zapłać niedopłatę do ZUS.",
+          "Zachowaj potwierdzenie przelewu.",
+        ],
+      },
+      now,
+    );
+
+    const unfolded = file?.contents.replaceAll("\r\n ", "") ?? "";
+    expect(unfolded).toContain(
+      "SUMMARY:Zapłać niedopłatę do ZUS — 430\\,50 zł",
+    );
+    expect(unfolded).toContain(
+      "DESCRIPTION:Termin: Do 30 listopada 2026 r.\\nKwota: 430\\,50 zł\\n\\nCo zrobić:\\n• Zapłać niedopłatę do ZUS.\\n• Zachowaj potwierdzenie przelewu.",
+    );
+    expect(unfolded).toContain("BEGIN:VALARM");
+    expect(unfolded).toContain("ACTION:DISPLAY");
+    expect(unfolded).toContain("TRIGGER:-P1D");
+    expect(unfolded).toContain("END:VALARM");
+  });
+
+  test("does not duplicate amount in SUMMARY when the first action already includes it", () => {
+    const preview = buildDeadlineReminderPreview({
+      deadline: "15 grudnia 2026 r.",
+      amount: "187,44 zł",
+      actions: ["Zapłać 187,44 zł za fakturę za prąd."],
+    });
+
+    expect(preview?.title).toBe("Zapłać 187,44 zł za fakturę za prąd");
+    expect(preview?.formattedDate).toBe("15.12.2026");
+  });
+
+  test("omits missing or sentinel facts instead of guessing or printing placeholders", () => {
+    const file = buildDeadlineCalendar(
+      {
+        deadline: "20.12.2026",
+        amount: "Brak kwoty w piśmie",
+        actions: ["Brak wymaganych działań"],
+        summary: "Urząd prosi o dostarczenie podpisanego formularza.",
+      },
+      now,
+    );
+
+    const unfolded = file?.contents.replaceAll("\r\n ", "") ?? "";
+    expect(unfolded).toContain(
+      "SUMMARY:Urząd prosi o dostarczenie podpisanego formularza",
+    );
+    expect(unfolded).not.toContain("Kwota:");
+    expect(unfolded).not.toContain("Co zrobić:");
+    expect(unfolded).not.toContain("Brak kwoty");
+    expect(unfolded).not.toContain("Brak wymaganych działań");
+    expect(unfolded).toContain(
+      "Podsumowanie: Urząd prosi o dostarczenie podpisanego formularza.",
+    );
+  });
+
+  test("uses localized field labels when provided", () => {
+    const file = buildDeadlineCalendar(
+      {
+        deadline: "November 30, 2026",
+        amount: "430.50 PLN",
+        actions: ["Pay the overdue contribution."],
+        labels: {
+          deadline: "Deadline",
+          amount: "Amount",
+          actions: "What to do",
+          summary: "Summary",
+        },
+      },
+      now,
+    );
+
+    const unfolded = file?.contents.replaceAll("\r\n ", "") ?? "";
+    expect(unfolded).toContain(
+      "DESCRIPTION:Deadline: November 30\\, 2026\\nAmount: 430.50 PLN\\n\\nWhat to do:\\n• Pay the overdue contribution.",
+    );
   });
 });

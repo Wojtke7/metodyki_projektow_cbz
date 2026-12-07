@@ -69,6 +69,23 @@ describe("key facts extraction", () => {
       summary: "Pismo dotyczy braku potwierdzenia wpłaty.",
     });
   });
+
+  test("filters no-action sentinels from action checklist", () => {
+    expect(
+      extractActionSteps([
+        "Brak wymaganych działań.",
+        "  ",
+        "No action required",
+        "Немає необхідних дій",
+      ]),
+    ).toEqual([]);
+    expect(
+      extractActionSteps([
+        "  Zapłać zaległość do 30.11.2026. ",
+        "Brak wymaganych działań",
+      ]),
+    ).toEqual(["Zapłać zaległość do 30.11.2026."]);
+  });
 });
 
 describe("key facts and disclaimer translations", () => {
@@ -86,6 +103,10 @@ describe("key facts and disclaimer translations", () => {
       "explain.deadline",
       "explain.downloadReminder",
       "explain.downloadReminderFor",
+      "explain.reminderHeading",
+      "explain.reminderAlertBefore",
+      "explain.reminderDownloaded",
+      "explain.reminderActionCount",
       "explain.amount",
       "explain.missingInLetter",
       "explain.notInLetter",
