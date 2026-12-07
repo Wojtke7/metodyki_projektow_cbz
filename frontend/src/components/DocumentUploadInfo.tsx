@@ -15,7 +15,7 @@ export function DocumentUploadInfo({
   if (!showRequirements && errors.length === 0) return null;
 
   return (
-    <div className="min-w-0 text-[14px] leading-relaxed text-muted-foreground">
+    <div className="min-w-0 text-[0.8rem] leading-relaxed text-muted-foreground">
       {showRequirements && (
         <p aria-hidden="true">
           {t("upload.formats", { formats })}

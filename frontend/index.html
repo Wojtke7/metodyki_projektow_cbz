@@ -28,16 +28,43 @@
     />
     <title>Proste Fakty</title>
     <script>
-      // Apply the theme before the app loads to avoid a light flash in dark mode.
+      // Apply saved theme and accessibility settings before the app loads to avoid visual flashes.
       let savedTheme;
+      let savedSettings;
       try {
         savedTheme = localStorage.getItem("prostefakty-theme");
+        savedSettings = JSON.parse(
+          localStorage.getItem("prostefakty-settings") || "null",
+        );
       } catch {}
       const dark =
         savedTheme === "dark" ||
         (savedTheme !== "light" &&
           matchMedia("(prefers-color-scheme: dark)").matches);
       document.documentElement.classList.toggle("dark", dark);
+      if (savedSettings && typeof savedSettings === "object") {
+        const highContrast = savedSettings.highContrast === true;
+        document.documentElement.classList.toggle("high-contrast", highContrast);
+        if (
+          savedSettings.textSize === "normal" ||
+          savedSettings.textSize === "large" ||
+          savedSettings.textSize === "xlarge"
+        ) {
+          document.documentElement.dataset.textSize = savedSettings.textSize;
+        }
+        if (
+          savedSettings.mode === "base" ||
+          savedSettings.mode === "senior" ||
+          savedSettings.mode === "homie" ||
+          savedSettings.mode === "custom"
+        ) {
+          document.documentElement.dataset.mode = savedSettings.mode;
+        }
+        document.documentElement.dataset.vibe =
+          savedSettings.homieTone === true && !highContrast
+            ? "homie"
+            : "default";
+      }
       document.querySelector('meta[name="theme-color"]').content = dark
         ? "#090b10"
         : "#f1f5fa";

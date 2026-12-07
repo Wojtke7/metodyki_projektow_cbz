@@ -9,7 +9,9 @@ import {
 import { DocumentDrawer } from "@/components/DocumentDrawer";
 import { DocumentUploadState } from "@/components/DocumentUploadState";
 import { Header } from "@/components/Header";
+import { HomieBeatPlayer } from "@/components/HomieBeatPlayer";
 import { MainNav, type MainSection } from "@/components/MainNav";
+import { SettingsSection } from "@/components/SettingsSection";
 import {
   explainErrorMessage,
   useExplainDocuments,
@@ -21,6 +23,7 @@ import {
   validateDocuments,
   type DocumentUploadError,
 } from "@/lib/documents";
+import { stopSpeaking } from "@/lib/speech";
 import { cn } from "@/lib/utils";
 
 export function Main() {
@@ -85,6 +88,7 @@ export function Main() {
   useEffect(() => {
     if (previousLanguageRef.current !== currentLanguage) {
       previousLanguageRef.current = currentLanguage;
+      stopSpeaking();
       if (
         hasExplanations &&
         documents.length > 0 &&
@@ -120,6 +124,7 @@ export function Main() {
 
     const { accepted, errors } = validateDocuments(files);
     if (accepted.length > 0) {
+      stopSpeaking();
       explainDocuments.reset();
       setExplanationsByLang({});
       setDocuments((previous) => [...previous, ...accepted]);
@@ -133,6 +138,7 @@ export function Main() {
     const next = removeDocumentAt(documents, index);
     if (next === documents) return;
 
+    stopSpeaking();
     explainDocuments.reset();
     setExplanationsByLang({});
     setUploadErrors([]);
@@ -220,8 +226,8 @@ export function Main() {
                 isUploadState
                   ? "my-auto w-full max-w-[720px] flex-initial items-center self-center py-10 sm:py-12 lg:reading-surface lg:max-h-full lg:overflow-y-auto lg:rounded-[24px] lg:px-10 lg:py-14"
                   : "flex-1",
-                activeSection !== "documents" &&
-                  "items-center justify-center py-10 lg:reading-surface lg:rounded-[24px] lg:px-4",
+                activeSection === "settings" &&
+                  "min-h-0 flex-1 overflow-hidden lg:reading-surface lg:rounded-[24px]",
               )}
             >
               {activeSection === "documents" ? (
@@ -244,16 +250,13 @@ export function Main() {
                   />
                 )
               ) : (
-                <h2 id="main-content-title" className="text-lg lg:text-[22px]">
-                  {activeSection === "section-2"
-                    ? t("nav.section2")
-                    : t("nav.section3")}
-                </h2>
+                <SettingsSection />
               )}
             </section>
           </main>
         </div>
       </div>
+      <HomieBeatPlayer />
       <DocumentDrawer
         open={documentsOpen}
         documents={documents}

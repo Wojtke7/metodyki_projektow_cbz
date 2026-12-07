@@ -88,7 +88,7 @@ export function DocumentDrawer({
         className="glass-surface absolute inset-y-0 left-0 flex w-[min(420px,calc(100%-28px))] flex-col rounded-r-[28px] pt-[max(1.25rem,env(safe-area-inset-top))] text-foreground"
       >
         <div className="flex items-center justify-between gap-3 px-5 pb-4">
-          <h2 id="document-drawer-title" className="text-[22px]">
+          <h2 id="document-drawer-title" className="text-[1.22rem]">
             {t("nav.documents")}
           </h2>
           <Button
@@ -130,7 +130,7 @@ export function DocumentDrawer({
             variant="outline"
             aria-describedby="document-upload-requirements"
             onClick={onAddDocuments}
-            className="min-h-12 w-full rounded-2xl px-3 py-3 text-[16px] font-bold whitespace-normal"
+            className="min-h-12 w-full rounded-2xl px-3 py-3 text-[0.9rem] font-bold whitespace-normal"
           >
             <Plus aria-hidden="true" className="size-5" />
             {t("upload.addDocument")}
