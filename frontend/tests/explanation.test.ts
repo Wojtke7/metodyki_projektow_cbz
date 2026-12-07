@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  extractActionChecklist,
   extractActionSteps,
   extractKeyFacts,
   isMissingLetterValue,
@@ -73,7 +72,7 @@ describe("key facts extraction", () => {
 
   test("filters no-action sentinels from action checklist", () => {
     expect(
-      extractActionChecklist([
+      extractActionSteps([
         "Brak wymaganych działań.",
         "  ",
         "No action required",
@@ -81,7 +80,7 @@ describe("key facts extraction", () => {
       ]),
     ).toEqual([]);
     expect(
-      extractActionChecklist([
+      extractActionSteps([
         "  Zapłać zaległość do 30.11.2026. ",
         "Brak wymaganych działań",
       ]),

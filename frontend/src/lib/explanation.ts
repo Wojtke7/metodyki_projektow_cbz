@@ -26,7 +26,6 @@ const MISSING_VALUE_PATTERNS = new Set([
   "nie wskazano",
   "nie określono",
   "brak działań",
-  "brak wymaganych działań",
   "brak koniecznych działań",
   // English
   "missing in the letter",
@@ -97,15 +96,10 @@ export function extractKeyFacts(
   return { deadlines, amount, summary };
 }
 
-export function extractActionChecklist(
+export function extractActionSteps(
   actionChecklist: string[] | null | undefined,
 ): string[] {
   return (actionChecklist ?? [])
-    .map((item) => item.trim())
-    .filter((item) => !isMissingLetterValue(item));
-}
-export function extractActionSteps(actionChecklist: string[]) {
-  return actionChecklist
     .map((step) => step.trim())
     .filter((step) => !isMissingLetterValue(step));
 }

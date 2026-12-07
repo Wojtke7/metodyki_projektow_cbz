@@ -1,7 +1,4 @@
-import {
-  extractActionChecklist,
-  isMissingLetterValue,
-} from "@/lib/explanation";
+import { extractActionSteps, isMissingLetterValue } from "@/lib/explanation";
 
 export type CalendarDate = {
   year: number;
@@ -274,7 +271,10 @@ function truncateText(value: string, maxLength: number) {
   if (value.length <= maxLength) return value;
   const slice = value.slice(0, Math.max(1, maxLength - 1));
   const lastSpace = slice.lastIndexOf(" ");
-  const cut = lastSpace >= Math.floor(maxLength * 0.5) ? slice.slice(0, lastSpace) : slice;
+  const cut =
+    lastSpace >= Math.floor(maxLength * 0.5)
+      ? slice.slice(0, lastSpace)
+      : slice;
   return `${cut.trimEnd()}…`;
 }
 
@@ -349,7 +349,7 @@ export function buildDeadlineReminderPreview(
   const amount = isMissingLetterValue(details.amount)
     ? null
     : details.amount!.trim();
-  const actions = extractActionChecklist(details.actions);
+  const actions = extractActionSteps(details.actions);
   const summary = isMissingLetterValue(details.summary)
     ? null
     : details.summary!.trim();
@@ -389,9 +389,11 @@ export function buildDeadlineCalendar(
   if (!preview) return null;
 
   const { date, title, description } = preview;
-  const uidSource = [preview.deadline, preview.amount ?? "", ...preview.actions].join(
-    "|",
-  );
+  const uidSource = [
+    preview.deadline,
+    preview.amount ?? "",
+    ...preview.actions,
+  ].join("|");
   const uid = `deadline-${formatIcsDate(date)}-${textHash(uidSource)}@prostefakty`;
   const contents = [
     "BEGIN:VCALENDAR",

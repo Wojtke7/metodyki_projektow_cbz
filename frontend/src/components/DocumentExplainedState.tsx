@@ -8,10 +8,6 @@ import {
   Info,
   ListChecks,
   Loader2,
-  Calendar,
-  Download,
-  Info,
-  Loader2,
   Mic,
   MicOff,
 } from "lucide-react";
@@ -23,19 +19,12 @@ import { DocumentAttachmentPreview } from "@/components/DocumentAttachmentPrevie
 import { DocumentCard } from "@/components/DocumentCard";
 import { StepByStepDialog } from "@/components/StepByStepDialog";
 import { Button } from "@/components/ui/button";
-import {
-  askErrorMessage,
-  useAskDocuments,
-} from "@/hooks/useExplainDocuments";
+import { askErrorMessage, useAskDocuments } from "@/hooks/useExplainDocuments";
 import {
   buildDeadlineReminderPreview,
   downloadDeadlineCalendar,
   type DeadlineCalendarDetails,
 } from "@/lib/calendar";
-import {
-  extractActionChecklist,
-import { askErrorMessage, useAskDocuments } from "@/hooks/useExplainDocuments";
-import { downloadDeadlineCalendar, parseDeadlineDate } from "@/lib/calendar";
 import {
   extractActionSteps,
   extractKeyFacts,
@@ -76,8 +65,7 @@ type SpeechRecognitionWindow = Window & {
 };
 
 function getSpeechRecognitionConstructor():
-  | SpeechRecognitionConstructor
-  | undefined {
+  SpeechRecognitionConstructor | undefined {
   if (typeof window === "undefined") return undefined;
   const browserWindow = window as SpeechRecognitionWindow;
   return (
@@ -146,8 +134,7 @@ export function DocumentExplainedState({
       };
       recognition.onerror = (event) => {
         const errorMessage =
-          event.error === "not-allowed" ||
-          event.error === "service-not-allowed"
+          event.error === "not-allowed" || event.error === "service-not-allowed"
             ? t("explain.speechPermissionDenied")
             : event.error === "audio-capture"
               ? t("explain.speechNoMicrophone")
@@ -263,9 +250,7 @@ export function DocumentExplainedState({
               if (!explanation) return null;
               const { deadlines, amount, summary } =
                 extractKeyFacts(explanation);
-              const actions = extractActionChecklist(
-                explanation.action_checklist,
-              );
+              const actions = extractActionSteps(explanation.action_checklist);
               const missingLabel = t("explain.missingInLetter");
               const explanationText = explanation.explanation.trim();
 

@@ -100,7 +100,9 @@ describe("deadline calendar file", () => {
     );
 
     const unfolded = file?.contents.replaceAll("\r\n ", "") ?? "";
-    expect(unfolded).toContain("SUMMARY:Zapłać niedopłatę do ZUS — 430\\,50 zł");
+    expect(unfolded).toContain(
+      "SUMMARY:Zapłać niedopłatę do ZUS — 430\\,50 zł",
+    );
     expect(unfolded).toContain(
       "DESCRIPTION:Termin: Do 30 listopada 2026 r.\\nKwota: 430\\,50 zł\\n\\nCo zrobić:\\n• Zapłać niedopłatę do ZUS.\\n• Zachowaj potwierdzenie przelewu.",
     );
