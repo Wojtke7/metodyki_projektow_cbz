@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     gemini_max_retries: int = 3
     rate_limit_per_minute: int = 10
     max_text_length: int = 50_000
+    qa_history_max_messages: int = 10
 
     model_config = SettingsConfigDict(
         # Look for a .env file starting from the backend/ directory and

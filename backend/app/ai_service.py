@@ -6,6 +6,7 @@ variable only). It is never placed in source code or exposed to the frontend.
 Compatible with google-genai >= 1.0 (tested on 3.0.0).
 """
 
+from collections.abc import Sequence
 import logging
 from pathlib import Path
 import time
@@ -16,7 +17,7 @@ from pydantic import BaseModel, field_validator
 
 from app.config import settings
 from app.pii import redact_pii
-from app.schemas import AskResponse, ExplainResponse, coerce_string_list
+from app.schemas import AskHistoryItem, AskResponse, ExplainResponse, coerce_string_list
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,67 @@ _MISSING_ANSWER_SENTINELS = {
     "немає в листі",
     "відсутнє в листі",
 }
+
+_NOT_IN_LETTER_INDICATORS: dict[str, tuple[str, ...]] = {
+    "pl": (
+        "nie ma w piśmie",
+        "nie ma tego w piśmie",
+        "nie ma tej informacji w piśmie",
+        "w piśmie nie ma",
+        "w tym piśmie nie ma",
+        "pismo nie zawiera",
+        "pismo nie podaje",
+        "pismo nie wspomina",
+        "pismo nie określa",
+        "nie podano w piśmie",
+        "nie wspomniano w piśmie",
+        "nie wskazano w piśmie",
+        "nie określono w piśmie",
+        "brak informacji w piśmie",
+        "brak w piśmie",
+        "nie wynika z pisma",
+        "nie znajduje się w piśmie",
+        "nie dotyczy treści pisma",
+    ),
+    "en": (
+        "not in the letter",
+        "isn't in the letter",
+        "is not in the letter",
+        "does not mention",
+        "doesn't mention",
+        "does not contain",
+        "doesn't contain",
+        "does not state",
+        "doesn't state",
+        "does not specify",
+        "doesn't specify",
+        "does not include",
+        "doesn't include",
+        "not mentioned in the letter",
+        "not stated in the letter",
+        "not specified in the letter",
+        "no information in the letter",
+        "missing in the letter",
+        "missing from the letter",
+    ),
+    "uk": (
+        "немає в листі",
+        "у листі немає",
+        "в листі немає",
+        "лист не містить",
+        "у листі не вказано",
+        "в листі не вказано",
+        "у листі не зазначено",
+        "в листі не зазначено",
+        "у листі не згадується",
+        "в листі не згадується",
+        "відсутнє в листі",
+        "немає інформації в листі",
+        "не зазначено в листі",
+    ),
+}
+
+_DEFAULT_QA_HISTORY_MAX_MESSAGES = 10
 
 
 def get_system_instruction() -> str:
@@ -79,14 +141,53 @@ def get_qa_instruction(language: str = "pl") -> str:
     return (
         f"{base_prompt}\n\n"
         f"WYBRANY JĘZYK ODPOWIEDZI: {lang_label} (kod: {normalized_language}).\n"
-        f"Jeśli odpowiedzi nie ma w piśmie, ustaw found_in_letter=false i w polu answer "
-        f"wpisz dokładnie: \"{missing_phrase}\"."
+        f"Gdy odpowiedzi nie ma w piśmie, ustaw found_in_letter=false i source_passages=[]. "
+        f"Na początku pola answer wyraźnie zaznacz brak tej informacji w piśmie "
+        f"(np. używając zwrotu „{missing_phrase}” lub jego naturalnego odpowiednika w tym języku), "
+        f"a jeśli wiedza ogólna może realnie pomóc użytkownikowi zrozumieć sytuację, dopisz krótkie, "
+        f"jasno oddzielone wyjaśnienie ogólne bez zmyślania brakujących danych."
     )
 
 
 def _is_missing_answer(answer: str) -> bool:
     normalized = " ".join(answer.strip().lower().rstrip(".!;:").split())
     return not normalized or normalized in _MISSING_ANSWER_SENTINELS
+
+
+def _answer_states_not_in_letter(answer: str, language: str) -> bool:
+    normalized = " ".join(answer.strip().lower().split())
+    indicators = _NOT_IN_LETTER_INDICATORS.get(language, ())
+    return any(phrase in normalized for phrase in indicators)
+
+
+def _format_qa_history(
+    history: Sequence[AskHistoryItem | dict[str, str]] | None,
+) -> str:
+    max_messages = int(
+        getattr(settings, "qa_history_max_messages", _DEFAULT_QA_HISTORY_MAX_MESSAGES)
+    )
+    max_turns = max_messages // 2
+    if not history or max_turns <= 0:
+        return ""
+
+    turns: list[str] = []
+    for item in list(history)[-max_turns:]:
+        if isinstance(item, AskHistoryItem):
+            raw_q, raw_a = item.question, item.answer
+        elif isinstance(item, dict):
+            raw_q = str(item.get("question", ""))
+            raw_a = str(item.get("answer", ""))
+        else:
+            continue
+
+        clean_q = redact_pii(raw_q).strip()
+        clean_a = redact_pii(raw_a).strip()
+        if clean_q and clean_a:
+            turns.append(f"Użytkownik: {clean_q}\nAsystent: {clean_a}")
+
+    if not turns:
+        return ""
+    return "--- WCZEŚNIEJSZA ROZMOWA / CONVERSATION HISTORY ---\n" + "\n\n".join(turns) + "\n\n"
 
 
 # ---------------------------------------------------------------------------
@@ -236,8 +337,13 @@ def answer_question(
     text: str,
     question: str,
     language: str = "pl",
+    history: Sequence[AskHistoryItem | dict[str, str]] | None = None,
 ) -> AskResponse:
-    """Answer *question* strictly using the provided letter *text*."""
+    """Answer *question* about the provided letter *text* in plain language.
+
+    Personal data in the letter, question, and any prior conversation history is
+    masked via ``redact_pii`` before being sent to Gemini.
+    """
     if not text or not text.strip():
         raise ValueError("Letter text must not be empty.")
     if not question or not question.strip():
@@ -247,32 +353,51 @@ def answer_question(
     instruction = get_qa_instruction(normalized_language)
     text = redact_pii(text)
     question = redact_pii(question)
+    history_block = _format_qa_history(history)
 
     contents = (
         f"--- TREŚĆ PISMA / LETTER TEXT ---\n{text.strip()}\n\n"
+        f"{history_block}"
         f"--- PYTANIE UŻYTKOWNIKA / USER QUESTION ---\n{question.strip()}"
     )
 
-    client = genai.Client(api_key=settings.gemini_api_key)
+    timeout_ms = int(getattr(settings, "gemini_timeout_seconds", 30.0) * 1000)
+    http_opts = types.HttpOptions(timeout=timeout_ms) if hasattr(types, "HttpOptions") else None
+    client_kwargs = {"api_key": settings.gemini_api_key}
+    if http_opts:
+        client_kwargs["http_options"] = http_opts
 
-    try:
-        response = client.models.generate_content(
-            model=settings.gemini_model,
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=instruction,
-                response_mime_type="application/json",
-                response_schema=_GeminiAnswer,
-            ),
-        )
-    except Exception as exc:
-        logger.error("Gemini API call failed: %s", exc)
-        raise RuntimeError("The AI service did not respond. Please try again later.") from exc
+    client = genai.Client(**client_kwargs)
+
+    max_retries = getattr(settings, "gemini_max_retries", 3)
+    response = None
+    last_exc: Exception | None = None
+
+    for attempt in range(1, max_retries + 1):
+        try:
+            response = client.models.generate_content(
+                model=settings.gemini_model,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=instruction,
+                    response_mime_type="application/json",
+                    response_schema=_GeminiAnswer,
+                ),
+            )
+            if response and response.text:
+                break
+        except Exception as exc:
+            last_exc = exc
+            logger.warning("Gemini Q&A API call attempt %d failed", attempt)
+            if attempt < max_retries:
+                time.sleep(0.5 * (2 ** (attempt - 1)))
+            continue
+
+    if response is None or not response.text:
+        logger.error("Gemini Q&A API call failed after retries")
+        raise RuntimeError("The AI service did not respond. Please try again later.") from last_exc
 
     raw = response.text
-    if not raw:
-        raise RuntimeError("The AI service returned an empty response.")
-
     try:
         data = _GeminiAnswer.model_validate_json(raw)
     except Exception as exc:
@@ -280,7 +405,22 @@ def answer_question(
         logger.error("Could not parse Gemini response (JSON validation failed)")
         raise RuntimeError("The AI service returned an unreadable response.") from exc
 
-    if not data.found_in_letter or _is_missing_answer(data.answer):
+    cleaned_answer = data.answer.strip()
+
+    if not data.found_in_letter:
+        if _is_missing_answer(cleaned_answer):
+            final_answer = NOT_IN_LETTER_MESSAGES[normalized_language]
+        elif _answer_states_not_in_letter(cleaned_answer, normalized_language):
+            final_answer = cleaned_answer
+        else:
+            final_answer = f"{NOT_IN_LETTER_MESSAGES[normalized_language]}. {cleaned_answer}"
+        return AskResponse(
+            answer=final_answer,
+            found_in_letter=False,
+            source_passages=[],
+        )
+
+    if _is_missing_answer(cleaned_answer):
         return AskResponse(
             answer=NOT_IN_LETTER_MESSAGES[normalized_language],
             found_in_letter=False,
@@ -288,7 +428,7 @@ def answer_question(
         )
 
     return AskResponse(
-        answer=data.answer.strip(),
+        answer=cleaned_answer,
         found_in_letter=True,
         source_passages=[p.strip() for p in data.source_passages if p.strip()],
     )

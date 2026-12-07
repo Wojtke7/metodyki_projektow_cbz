@@ -176,6 +176,15 @@ export function DocumentExplainedState({
 
     const entryId = `${Date.now()}-${entries.length}`;
     const askedQuestion = trimmedQuestion;
+    const conversationHistory = entries
+      .filter(
+        (entry): entry is QuestionEntry & { answer: string } =>
+          !entry.isPending && !entry.error && Boolean(entry.answer?.trim()),
+      )
+      .map((entry) => ({
+        question: entry.question,
+        answer: entry.answer,
+      }));
     setQuestion("");
     setEntries((previous) => [
       ...previous,
@@ -195,6 +204,7 @@ export function DocumentExplainedState({
       const response = await askDocuments.mutateAsync({
         files: documents,
         question: askedQuestion,
+        history: conversationHistory,
       });
       const normalized = normalizeQuestionAnswer(
         response,
@@ -347,17 +357,28 @@ export function DocumentExplainedState({
                         </p>
                       ) : (
                         <>
+                          {!entry.foundInLetter &&
+                            entry.answer &&
+                            entry.answer !== t("explain.notInLetter") && (
+                              <p className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-2.5 py-0.5 text-[12px] font-bold text-muted-foreground">
+                                <Info
+                                  aria-hidden="true"
+                                  className="size-3.5 shrink-0 text-primary"
+                                />
+                                <span>{t("explain.notInLetter")}</span>
+                              </p>
+                            )}
                           <p
                             className={cn(
                               "text-[16px] leading-[26px] whitespace-pre-wrap wrap-anywhere",
-                              entry.foundInLetter
+                              entry.foundInLetter ||
+                                (entry.answer &&
+                                  entry.answer !== t("explain.notInLetter"))
                                 ? "text-foreground"
                                 : "text-muted-foreground",
                             )}
                           >
-                            {entry.foundInLetter
-                              ? entry.answer
-                              : t("explain.notInLetter")}
+                            {entry.answer || t("explain.notInLetter")}
                           </p>
                           {entry.foundInLetter &&
                             entry.sourcePassages.length > 0 && (
