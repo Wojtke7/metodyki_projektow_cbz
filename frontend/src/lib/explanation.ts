@@ -114,7 +114,9 @@ export function normalizeQuestionAnswer(
   response: DocumentQuestionAnswer,
   notInLetterFallback: string,
 ): NormalizedQuestionAnswer {
-  if (!response.found_in_letter || isMissingLetterValue(response.answer)) {
+  const trimmedAnswer = response.answer?.trim() ?? "";
+
+  if (isMissingLetterValue(trimmedAnswer)) {
     return {
       answer: notInLetterFallback,
       foundInLetter: false,
@@ -122,8 +124,16 @@ export function normalizeQuestionAnswer(
     };
   }
 
+  if (!response.found_in_letter) {
+    return {
+      answer: trimmedAnswer,
+      foundInLetter: false,
+      sourcePassages: [],
+    };
+  }
+
   return {
-    answer: response.answer.trim(),
+    answer: trimmedAnswer,
     foundInLetter: true,
     sourcePassages: (response.source_passages ?? [])
       .map((item) => item.trim())

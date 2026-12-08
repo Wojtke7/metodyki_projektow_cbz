@@ -170,7 +170,7 @@ describe("letter Q&A normalization", () => {
     });
   });
 
-  test("falls back to localized 'not in the letter' message when not found", () => {
+  test("falls back to localized 'not in the letter' message when not found and answer is bare sentinel", () => {
     expect(
       normalizeQuestionAnswer(
         {
@@ -182,6 +182,25 @@ describe("letter Q&A normalization", () => {
       ),
     ).toEqual({
       answer: "Not in the letter",
+      foundInLetter: false,
+      sourcePassages: [],
+    });
+  });
+
+  test("preserves helpful general guidance when answer is not in the letter", () => {
+    expect(
+      normalizeQuestionAnswer(
+        {
+          answer:
+            "  W tym piśmie nie ma informacji o ratach. Ogólnie możesz zapytać urząd o rozłożenie na raty.  ",
+          found_in_letter: false,
+          source_passages: ["ignored"],
+        },
+        "Nie ma w piśmie",
+      ),
+    ).toEqual({
+      answer:
+        "W tym piśmie nie ma informacji o ratach. Ogólnie możesz zapytać urząd o rozłożenie na raty.",
       foundInLetter: false,
       sourcePassages: [],
     });

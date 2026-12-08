@@ -9,9 +9,11 @@ POST /explain/file – extracts and explains a PDF, DOCX, or TXT upload in the c
 POST /ask/file     – extracts and answers questions about uploaded PDF, DOCX, or TXT files.
 """
 
+import json
 from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, status
+from pydantic import TypeAdapter, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from app.ai_service import answer_question, explain_letter
@@ -28,9 +30,30 @@ from app.documents import (
     extract_document_text,
 )
 from app.rate_limiter import check_rate_limit
-from app.schemas import AskRequest, AskResponse, ExplainRequest, ExplainResponse, ExtractedDocumentText
+from app.schemas import (
+    AskHistoryItem,
+    AskRequest,
+    AskResponse,
+    ExplainRequest,
+    ExplainResponse,
+    ExtractedDocumentText,
+)
 
 router = APIRouter()
+_ASK_HISTORY_ADAPTER = TypeAdapter(list[AskHistoryItem])
+
+
+def _parse_ask_history(raw_history: str | None) -> list[AskHistoryItem]:
+    if raw_history is None or not raw_history.strip():
+        return []
+    try:
+        parsed = json.loads(raw_history)
+        return _ASK_HISTORY_ADAPTER.validate_python(parsed)
+    except (json.JSONDecodeError, ValidationError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invalid conversation history format.",
+        ) from exc
 
 
 async def _extract_uploaded_text(file: UploadFile) -> str:
@@ -208,12 +231,15 @@ async def extract_document(request: Request, file: UploadFile = File(...)) -> Ex
     response_model=AskResponse,
     summary="Ask a question about a letter",
     description=(
-        "Ask a question about a letter. The AI answers strictly using only "
-        "information present in the letter, in the requested language (`pl`, `en`, `uk`). "
-        "If the letter does not contain the answer, returns a localized 'not in the letter' message."
+        "Ask a question about a letter. The AI answers in plain language based on "
+        "the letter in the requested language (`pl`, `en`, `uk`), explaining terms from the letter "
+        "and clearly stating when an answer is not in the letter."
     ),
     tags=["Q&A"],
     responses={
+        status.HTTP_413_REQUEST_ENTITY_TOO_LARGE: {
+            "description": "The submitted letter text exceeds the maximum allowed length.",
+        },
         status.HTTP_422_UNPROCESSABLE_ENTITY: {
             "description": "The letter text, question, or language is invalid or empty.",
         },
@@ -223,12 +249,18 @@ async def extract_document(request: Request, file: UploadFile = File(...)) -> Ex
     },
 )
 def ask(body: AskRequest) -> AskResponse:
-    """Answer a question strictly based on the provided letter text."""
+    """Answer a question about the provided letter text."""
+    if len(body.text) > settings.max_text_length:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"The submitted letter exceeds the maximum allowed length of {settings.max_text_length} characters.",
+        )
     try:
         return answer_question(
             text=body.text,
             question=body.question,
             language=body.language,
+            history=body.history,
         )
     except ValueError as exc:
         raise HTTPException(
@@ -247,8 +279,8 @@ def ask(body: AskRequest) -> AskResponse:
     response_model=AskResponse,
     summary="Ask a question about uploaded letters",
     description=(
-        "Upload one or more PDF, DOCX, or TXT documents as `files`. "
-        "The AI answers using only text extracted from the original documents."
+        "Upload one or more PDF, DOCX, TXT, JPG, or PNG documents as `files`. "
+        "The AI answers in plain language using text extracted from the original documents."
     ),
     tags=["Q&A"],
     responses={
@@ -256,10 +288,10 @@ def ask(body: AskRequest) -> AskResponse:
             "description": "An uploaded file or its extracted contents exceeds a size limit.",
         },
         status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: {
-            "description": "A file is not a supported PDF, DOCX, or TXT document.",
+            "description": "A file is not a supported document type.",
         },
         status.HTTP_422_UNPROCESSABLE_ENTITY: {
-            "description": "The question is empty or no readable text could be extracted.",
+            "description": "The question is empty, history is invalid, or no readable text could be extracted.",
         },
         status.HTTP_502_BAD_GATEWAY: {
             "description": "The AI service did not respond or returned an unreadable answer.",
@@ -270,8 +302,10 @@ async def ask_file(
     files: list[UploadFile] = File(...),
     question: str = Form(..., min_length=1),
     language: Literal["pl", "en", "uk"] = Form(default="pl"),
+    history: str | None = Form(default=None),
 ) -> AskResponse:
     """Extract original text from uploaded files and answer a question about it."""
+    parsed_history = _parse_ask_history(history)
     try:
         if not files:
             raise HTTPException(
@@ -285,6 +319,7 @@ async def ask_file(
                 text="\n\n".join(texts),
                 question=question,
                 language=language,
+                history=parsed_history,
             )
         except ValueError as exc:
             raise HTTPException(

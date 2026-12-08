@@ -5,6 +5,7 @@ import {
   askAboutFiles,
   explainFile,
   type DocumentExplanation,
+  type DocumentQuestionHistoryItem,
 } from "@/api/explain";
 import {
   explainBackendErrorKey,
@@ -74,11 +75,13 @@ export function useAskDocuments() {
     mutationFn: async ({
       files,
       question,
+      history,
     }: {
       files: File[];
       question: string;
+      history?: DocumentQuestionHistoryItem[];
     }) => {
-      return askAboutFiles(files, question, activeLanguage());
+      return askAboutFiles(files, question, activeLanguage(), history);
     },
   });
 }

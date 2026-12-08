@@ -194,6 +194,15 @@ export function DocumentExplainedState({
 
     const entryId = `${Date.now()}-${entries.length}`;
     const askedQuestion = trimmedQuestion;
+    const conversationHistory = entries
+      .filter(
+        (entry): entry is QuestionEntry & { answer: string } =>
+          !entry.isPending && !entry.error && Boolean(entry.answer?.trim()),
+      )
+      .map((entry) => ({
+        question: entry.question,
+        answer: entry.answer,
+      }));
     setQuestion("");
     setEntries((previous) => [
       ...previous,
@@ -213,6 +222,7 @@ export function DocumentExplainedState({
       const response = await askDocuments.mutateAsync({
         files: documents,
         question: askedQuestion,
+        history: conversationHistory,
       });
       const normalized = normalizeQuestionAnswer(
         response,
@@ -401,16 +411,25 @@ export function DocumentExplainedState({
                 {entries.map((entry, entryIndex) => {
                   const answerSpeechId = `qa-${entry.id}`;
                   const isAnswerSpeaking = speakingId === answerSpeechId;
-                  const baseAnswerText = entry.foundInLetter
-                    ? (entry.answer ?? "")
-                    : t("explain.notInLetter");
+                  const notInLetterLabel = t("explain.notInLetter");
+                  const hasDetailedNotInLetterAnswer =
+                    !entry.foundInLetter &&
+                    Boolean(entry.answer && entry.answer !== notInLetterLabel);
+                  const baseAnswerText = entry.answer || notInLetterLabel;
                   const answerText = settings.homieTone
-                    ? styleAnswerAsHomie(
-                        baseAnswerText,
-                        entry.foundInLetter,
-                        i18n.resolvedLanguage,
-                        entryIndex,
-                      )
+                    ? hasDetailedNotInLetterAnswer
+                      ? `${styleAnswerAsHomie(
+                          baseAnswerText,
+                          false,
+                          i18n.resolvedLanguage,
+                          entryIndex,
+                        )}\n\n${baseAnswerText}`
+                      : styleAnswerAsHomie(
+                          baseAnswerText,
+                          entry.foundInLetter,
+                          i18n.resolvedLanguage,
+                          entryIndex,
+                        )
                     : baseAnswerText;
 
                   return (
@@ -445,11 +464,21 @@ export function DocumentExplainedState({
                           </p>
                         ) : (
                           <>
+                            {hasDetailedNotInLetterAnswer && (
+                              <p className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-2.5 py-0.5 text-[0.72rem] font-bold text-muted-foreground">
+                                <Info
+                                  aria-hidden="true"
+                                  className="size-3.5 shrink-0 text-primary"
+                                />
+                                <span>{notInLetterLabel}</span>
+                              </p>
+                            )}
                             <div className="flex items-start justify-between gap-3">
                               <p
                                 className={cn(
                                   "min-w-0 flex-1 text-[0.9rem] leading-[1.625] whitespace-pre-wrap wrap-anywhere",
-                                  entry.foundInLetter
+                                  entry.foundInLetter ||
+                                    hasDetailedNotInLetterAnswer
                                     ? "text-foreground"
                                     : "text-muted-foreground",
                                 )}
