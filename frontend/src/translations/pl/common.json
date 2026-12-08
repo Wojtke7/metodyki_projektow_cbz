@@ -3,8 +3,7 @@
   "nav": {
     "label": "Nawigacja główna",
     "documents": "Dokumenty",
-    "section2": "Sekcja 2",
-    "section3": "Sekcja 3",
+    "settings": "Ustawienia",
     "collapse": "Zwiń nawigację",
     "expand": "Rozwiń nawigację"
   },
@@ -80,6 +79,9 @@
     "reminderActionCount": "Kroki: {{count}}",
     "amount": "Kwota",
     "missingInLetter": "Brak w piśmie",
+    "readAloud": "Czytaj na głos",
+    "stopReading": "Zatrzymaj czytanie",
+    "readAnswerAloud": "Przeczytaj odpowiedź na głos",
     "disclaimerTitle": "Ważna informacja",
     "disclaimer": "To wyjaśnienie ma charakter wyłącznie informacyjny i nie jest poradą prawną. W razie wątpliwości skontaktuj się z nadawcą pisma."
   },
@@ -96,5 +98,103 @@
     "offline": "Nie można połączyć się z serwerem.",
     "explainFailed": "Nie udało się wyjaśnić dokumentów.",
     "askFailed": "Nie udało się uzyskać odpowiedzi na pytanie."
+  },
+  "settings": {
+    "title": "Ustawienia",
+    "subtitle": "Wybierz gotowy tryb albo dopasuj rozmiar tekstu, kontrast, czytanie na głos, ton i wygląd.",
+    "modes": {
+      "heading": "Tryby czytania",
+      "active": "Aktywny: {{mode}}",
+      "base": {
+        "title": "Bazowy",
+        "description": "Zrównoważony wygląd i przejrzyste, proste wyjaśnienia na co dzień."
+      },
+      "senior": {
+        "title": "Senior",
+        "description": "Większy tekst, wysoki kontrast i czytanie na głos włączone jednym kliknięciem."
+      },
+      "homie": {
+        "title": "Ziomek",
+        "description": "Luźny klimat i slang ziomka w odpowiedziach, czytanie na głos oraz muzyka w tle."
+      },
+      "custom": {
+        "title": "Własny",
+        "description": "Dowolnie łącz opcje dostępności, tonu wyjaśnień i dźwięku poniżej."
+      }
+    },
+    "tags": {
+      "balanced": "Zrównoważony",
+      "clean": "Przejrzysty",
+      "largeText": "Duży tekst",
+      "highContrast": "Wysoki kontrast",
+      "readAloud": "Czytanie na głos",
+      "homieTone": "Luźny styl",
+      "beat": "Bit w tle",
+      "yourMix": "Twój miks"
+    },
+    "customize": {
+      "heading": "Dostosuj funkcje",
+      "autoCustomHint": "Zmiana dowolnej opcji przełącza tryb na Własny"
+    },
+    "textSize": {
+      "title": "Rozmiar tekstu",
+      "description": "Powiększa tekst na całej stronie, zachowując wygodny układ na telefonie.",
+      "normal": "Normalny",
+      "large": "Duży",
+      "xlarge": "Bardzo duży"
+    },
+    "highContrast": {
+      "title": "Wysoki kontrast",
+      "description": "Wyraźniejsze kolory i ramki spełniające normy kontrastu w jasnym i ciemnym motywie."
+    },
+    "readAloud": {
+      "title": "Przycisk czytania na głos",
+      "description": "Pokazuje przycisk odsłuchu przy wyjaśnieniach i odpowiedziach z możliwością zatrzymania.",
+      "unsupported": "Twoja przeglądarka nie obsługuje czytania tekstu na głos."
+    },
+    "homieTone": {
+      "title": "Ton Ziomka",
+      "description": "AI tłumaczy pismo jak dobry ziomek na luzie, zachowując wszystkie dokładne daty i kwoty."
+    },
+    "backgroundBeat": {
+      "title": "Bit w tle",
+      "description": "Odtwarza cicho muzykę w tle i automatycznie ścisza ją podczas czytania na głos."
+    },
+    "general": {
+      "heading": "Wygląd i język"
+    },
+    "appearance": {
+      "title": "Motyw",
+      "description": "Wybierz jasny lub ciemny motyw niezależnie od wybranego trybu.",
+      "light": "Jasny",
+      "dark": "Ciemny"
+    },
+    "language": {
+      "description": "Zmienia język interfejsu oraz generowanych wyjaśnień."
+    },
+    "beatPlayer": {
+      "label": "Sterowanie bitem w tle",
+      "title": "Proste fakty",
+      "playing": "Gra w tle",
+      "ducked": "Ściszony pod głos",
+      "paused": "Wstrzymany",
+      "play": "Odtwórz bit",
+      "pause": "Wstrzymaj bit",
+      "mute": "Wycisz bit",
+      "unmute": "Włącz dźwięk bitu"
+    }
+  },
+  "homieUi": {
+    "dropHere": "Ah shit, here we go again — wrzucaj pismo, ziomuś",
+    "addDocuments": "Wrzucaj papiery, ziomuś",
+    "fromDevice": "Wrzuć z urządzenia, mordo",
+    "explainAction": "Let's get this poppin' — rozkmiń to!",
+    "pending": "Ogarniam te papiery, ziomuś…",
+    "soon": "Luzuj majty, za sekundę lecą proste fakty z Grove Street.",
+    "readyTitle": "Papiery na stole — let's get this poppin'!",
+    "readyBody": "Kliknij przycisk i rozłożymy to urzędowe pismo na proste fakty bez spiny.",
+    "qaTitle": "Gadka o piśmie (Grove Street)",
+    "askPlaceholder": "Co tam, ziomuś? Pytaj śmiało o pismo...",
+    "asking": "Sprawdzam ten papier, mordo…"
   }
 }
