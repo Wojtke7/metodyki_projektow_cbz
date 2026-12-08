@@ -8,6 +8,7 @@ import { DocumentExplainedState } from "@/components/DocumentExplainedState";
 import { DocumentExplanationReadyState } from "@/components/DocumentExplanationReadyState";
 import { DocumentUploadInfo } from "@/components/DocumentUploadInfo";
 import { Button } from "@/components/ui/button";
+import { useSettings } from "@/hooks/useSettings";
 
 const DocumentExplanationLoadingState = lazy(() =>
   import("@/components/DocumentExplanationLoadingState").then((module) => ({
@@ -37,6 +38,7 @@ export function DocumentAttachmentsState({
   onExplainDocuments,
 }: DocumentAttachmentsStateProps) {
   const { t } = useTranslation();
+  const { homieTone } = useSettings();
 
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-5">
@@ -47,7 +49,7 @@ export function DocumentAttachmentsState({
       )}
       <div className="glass-surface hidden min-h-0 min-w-0 flex-col rounded-[24px] p-5 lg:flex lg:w-2/5 lg:max-w-[456px] lg:flex-none">
         <div className="mb-[16px] flex shrink-0 items-center justify-between gap-3">
-          <h2 id="main-content-title" className="text-[20px]">
+          <h2 id="main-content-title" className="text-[1.12rem]">
             {t("nav.documents")}
           </h2>
           <Button
@@ -86,11 +88,15 @@ export function DocumentAttachmentsState({
               type="button"
               onClick={onExplainDocuments}
               disabled={explanationStatus === "loading"}
-              className="min-h-12 w-full rounded-2xl px-3 py-3 text-[15px] font-bold whitespace-normal"
+              className="min-h-12 w-full rounded-2xl px-3 py-3 text-[0.85rem] font-bold whitespace-normal"
             >
               {explanationStatus === "loading"
-                ? t("explain.pending")
-                : t("explain.action")}
+                ? homieTone
+                  ? t("homieUi.pending")
+                  : t("explain.pending")
+                : homieTone
+                  ? t("homieUi.explainAction")
+                  : t("explain.action")}
             </Button>
           </div>
         )}

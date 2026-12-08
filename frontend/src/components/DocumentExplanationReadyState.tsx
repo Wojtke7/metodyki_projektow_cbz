@@ -7,6 +7,7 @@ import {
   type ExplanationIconName,
 } from "@/components/AnimatedExplanationIcon";
 import { Button } from "@/components/ui/button";
+import { useSettings } from "@/hooks/useSettings";
 
 import styles from "./DocumentExplanationReadyState.module.css";
 
@@ -39,6 +40,7 @@ export function DocumentExplanationReadyState({
   onExplainDocuments,
 }: DocumentExplanationReadyStateProps) {
   const { t } = useTranslation();
+  const { homieTone } = useSettings();
   const [hoveredIcon, setHoveredIcon] = useState<ExplanationIconName | null>(
     null,
   );
@@ -57,20 +59,20 @@ export function DocumentExplanationReadyState({
         </div>
         <h2
           id="document-explanation-title"
-          className="mx-auto max-w-[460px] text-[22px] leading-snug tracking-tight sm:text-[26px]"
+          className="mx-auto max-w-[460px] text-[1.22rem] leading-snug tracking-tight sm:text-[1.45rem]"
         >
-          {t("explain.readyTitle")}
+          {homieTone ? t("homieUi.readyTitle") : t("explain.readyTitle")}
         </h2>
-        <p className="mx-auto mt-[12px] max-w-[480px] text-[14px] leading-relaxed text-muted-foreground sm:text-[16px]">
-          {t("explain.readyBody")}
+        <p className="mx-auto mt-[12px] max-w-[480px] text-[0.82rem] leading-relaxed text-muted-foreground sm:text-[0.9rem]">
+          {homieTone ? t("homieUi.readyBody") : t("explain.readyBody")}
         </p>
         {onExplainDocuments && (
           <Button
             type="button"
             onClick={onExplainDocuments}
-            className="mt-6 min-h-12 w-full max-w-[360px] rounded-2xl px-4 py-3 text-[16px] font-bold whitespace-normal lg:hidden"
+            className="mt-6 min-h-12 w-full max-w-[360px] rounded-2xl px-4 py-3 text-[0.9rem] font-bold whitespace-normal lg:hidden"
           >
-            {t("explain.action")}
+            {homieTone ? t("homieUi.explainAction") : t("explain.action")}
           </Button>
         )}
         <div className="relative mx-auto mt-[32px] hidden w-full max-w-[444px] lg:flex">
@@ -142,10 +144,10 @@ export function DocumentExplanationReadyState({
                 <AnimatedExplanationIcon name={icon} active={false} />
               </span>
               <div className="min-w-0">
-                <h3 className="text-[16px] leading-[24px] @[600px]:text-[18px] @[600px]:leading-[26px]">
+                <h3 className="text-[0.9rem] leading-snug @[600px]:text-[1rem]">
                   {t(titleKey)}
                 </h3>
-                <p className="mt-1 text-[15px] leading-[24px] text-muted-foreground lg:mt-[8px]">
+                <p className="mt-1 text-[0.84rem] leading-relaxed text-muted-foreground lg:mt-[8px]">
                   {t(descriptionKey)}
                 </p>
               </div>

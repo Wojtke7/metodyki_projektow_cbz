@@ -3,8 +3,7 @@
   "nav": {
     "label": "Main navigation",
     "documents": "Documents",
-    "section2": "Section 2",
-    "section3": "Section 3",
+    "settings": "Settings",
     "collapse": "Collapse navigation",
     "expand": "Expand navigation"
   },
@@ -80,6 +79,9 @@
     "reminderActionCount": "Steps: {{count}}",
     "amount": "Amount",
     "missingInLetter": "Missing in the letter",
+    "readAloud": "Read aloud",
+    "stopReading": "Stop reading",
+    "readAnswerAloud": "Read answer aloud",
     "disclaimerTitle": "Important notice",
     "disclaimer": "This explanation is for informational purposes only and is not legal advice. If in doubt, contact the sender of the letter."
   },
@@ -96,5 +98,103 @@
     "offline": "Cannot connect to the server.",
     "explainFailed": "Could not explain the documents.",
     "askFailed": "Could not answer the question."
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Pick a ready-made mode or fine-tune text size, contrast, read aloud, tone, and appearance.",
+    "modes": {
+      "heading": "Reading modes",
+      "active": "Active: {{mode}}",
+      "base": {
+        "title": "Base",
+        "description": "Balanced layout and clean plain-language explanations for everyday reading."
+      },
+      "senior": {
+        "title": "Senior",
+        "description": "Bigger text, strong high-contrast colors, and read aloud enabled together."
+      },
+      "homie": {
+        "title": "Homie",
+        "description": "Chill street-friendly slang explanations, read aloud, and background music."
+      },
+      "custom": {
+        "title": "Custom",
+        "description": "Mix and match any accessibility, tone, or audio controls below."
+      }
+    },
+    "tags": {
+      "balanced": "Balanced",
+      "clean": "Clean UI",
+      "largeText": "Large text",
+      "highContrast": "High contrast",
+      "readAloud": "Read aloud",
+      "homieTone": "Chill slang",
+      "beat": "Beat",
+      "yourMix": "Your mix"
+    },
+    "customize": {
+      "heading": "Customize features",
+      "autoCustomHint": "Changing any option switches the mode to Custom"
+    },
+    "textSize": {
+      "title": "Text size",
+      "description": "Scales text across the whole app while keeping mobile screens comfortable.",
+      "normal": "Normal",
+      "large": "Large",
+      "xlarge": "Extra large"
+    },
+    "highContrast": {
+      "title": "High contrast",
+      "description": "Stronger colors and crisp borders that pass WCAG AAA contrast in light and dark themes."
+    },
+    "readAloud": {
+      "title": "Read aloud button",
+      "description": "Shows a button on explanations and answers to listen out loud and stop anytime.",
+      "unsupported": "Your current browser does not support reading text aloud."
+    },
+    "homieTone": {
+      "title": "Homie tone",
+      "description": "AI explains letters like a chill friend while keeping every exact date and amount intact."
+    },
+    "backgroundBeat": {
+      "title": "Background beat",
+      "description": "Plays soft background music and lowers the volume automatically during Read Aloud."
+    },
+    "general": {
+      "heading": "Appearance & language"
+    },
+    "appearance": {
+      "title": "Theme",
+      "description": "Choose light or dark mode independently of your reading preset.",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "language": {
+      "description": "Changes the interface and the language of generated explanations."
+    },
+    "beatPlayer": {
+      "label": "Background beat controls",
+      "title": "Simple facts",
+      "playing": "Playing",
+      "ducked": "Ducked for voice",
+      "paused": "Paused",
+      "play": "Play beat",
+      "pause": "Pause beat",
+      "mute": "Mute beat",
+      "unmute": "Unmute beat"
+    }
+  },
+  "homieUi": {
+    "dropHere": "Ah shit, here we go again — drop your files, homie",
+    "addDocuments": "Drop the papers, homie",
+    "fromDevice": "Upload from device, dawg",
+    "explainAction": "Let's get this poppin' — explain it!",
+    "pending": "Breaking down the papers, homie…",
+    "soon": "Chill out, man — real OG breakdown coming right up.",
+    "readyTitle": "Papers on the table — let's get this poppin'!",
+    "readyBody": "Hit the button below and Grove Street will translate this official letter into real talk.",
+    "qaTitle": "Letter chat (Grove Street)",
+    "askPlaceholder": "What's crackin', homie? Ask about the letter...",
+    "asking": "Checking the paper, dawg…"
   }
 }

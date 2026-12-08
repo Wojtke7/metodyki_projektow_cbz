@@ -30,6 +30,7 @@
 
 :root {
   color-scheme: light;
+  --text-scale: 1;
   --background: #f1f5fa;
   --foreground: #17243a;
   --card: #ffffff;
@@ -63,6 +64,10 @@
   --primary-fill: linear-gradient(180deg, #1f407e, #142d63);
   --paper: #f5f7fb;
   --canvas-glow: #d9eaff9c;
+  --pen-body: #142d63;
+  --pen-highlight: #263b61;
+  --pen-accent: #afc8ff;
+  --pen-nib-line: #142d63;
 }
 
 .dark {
@@ -99,6 +104,190 @@
   --primary-fill: linear-gradient(180deg, #d0e1ff, #adc9f5);
   --paper: #222a36;
   --canvas-glow: #24395459;
+  --pen-body: #7ea8f8;
+  --pen-highlight: #a8c7ff;
+  --pen-accent: #e3eeff;
+  --pen-nib-line: #10213d;
+}
+
+/* Text size scaling across the whole app (kept phone-friendly on narrow viewports) */
+html[data-text-size="large"] {
+  --text-scale: 1.2;
+}
+
+html[data-text-size="xlarge"] {
+  --text-scale: 1.38;
+}
+
+@media (max-width: 639px) {
+  html[data-text-size="large"] {
+    --text-scale: 1.14;
+  }
+
+  html[data-text-size="xlarge"] {
+    --text-scale: 1.26;
+  }
+}
+
+/* Cozy warm GTA sunset / chill palette for Homie vibe (when High Contrast is off) */
+html[data-vibe="homie"]:not(.high-contrast) {
+  --background: #fbf6ee;
+  --foreground: #1e1913;
+  --card: #fffdf9;
+  --card-foreground: #1e1913;
+  --popover: #fffdf9;
+  --popover-foreground: #1e1913;
+  --primary: #1a584a;
+  --primary-foreground: #fffdf9;
+  --secondary: #f3e8d6;
+  --secondary-foreground: #1e1913;
+  --muted: #f5ecde;
+  --muted-foreground: #5c5040;
+  --accent: #f8e4c1;
+  --accent-foreground: #1a473c;
+  --border: #dfd0b8;
+  --input: #8f7b60;
+  --ring: #1a584a;
+  --glass-fill: linear-gradient(160deg, #fffdf9d9, #fbf4e6b8 45%, #fff9f0e6);
+  --glass-solid: #faf2e4;
+  --glass-edge: #f1e3cc;
+  --control-fill: linear-gradient(180deg, #fffdf9f0, #f5ead8d9);
+  --control-edge: #d8c6a8;
+  --primary-fill: linear-gradient(180deg, #246d5c, #174b3f);
+  --paper: #faf3e8;
+  --canvas-glow: #f6c97a73;
+  --pen-body: #1a584a;
+  --pen-highlight: #2b7564;
+  --pen-accent: #f3bc62;
+  --pen-nib-line: #1a584a;
+}
+
+html.dark[data-vibe="homie"]:not(.high-contrast) {
+  --background: #12100d;
+  --foreground: #f8f1e4;
+  --card: #1b1814;
+  --card-foreground: #f8f1e4;
+  --popover: #24201a;
+  --popover-foreground: #f8f1e4;
+  --primary: #f3bc62;
+  --primary-foreground: #1b1306;
+  --secondary: #2a241d;
+  --secondary-foreground: #f8f1e4;
+  --muted: #241f19;
+  --muted-foreground: #c4b69f;
+  --accent: #273e37;
+  --accent-foreground: #f9e2b8;
+  --border: #3d352a;
+  --input: #7c6d58;
+  --ring: #f3bc62;
+  --glass-fill: linear-gradient(160deg, #2b251ed9, #1d1914c4 45%, #242019e6);
+  --glass-solid: #211d17;
+  --glass-edge: #5a4e3d90;
+  --control-fill: linear-gradient(180deg, #352e25e6, #241f19e6);
+  --control-edge: #5c5040;
+  --primary-fill: linear-gradient(180deg, #fad086, #e8aa46);
+  --paper: #231e18;
+  --canvas-glow: #2b6b5e59;
+  --pen-body: #f3bc62;
+  --pen-highlight: #fad592;
+  --pen-accent: #3f9c85;
+  --pen-nib-line: #1b1306;
+}
+
+/* Explicit High Contrast mode (WCAG AAA compliant in both Light and Dark themes) */
+html.high-contrast {
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --primary: #001f6b;
+  --primary-foreground: #ffffff;
+  --secondary: #eef3ff;
+  --secondary-foreground: #000000;
+  --muted: #f2f4f7;
+  --muted-foreground: #111827;
+  --accent: #dbe7ff;
+  --accent-foreground: #001447;
+  --destructive: #990012;
+  --border: #17243a;
+  --input: #000000;
+  --ring: #001f6b;
+  --glass-fill: #ffffff;
+  --glass-solid: #ffffff;
+  --glass-edge: #17243a;
+  --glass-highlight: none;
+  --shadow-glass: 0 0 0 1px #17243a;
+  --shadow-panel: 0 0 0 1px #17243a;
+  --control-fill: #ffffff;
+  --control-edge: #17243a;
+  --shadow-control: none;
+  --shadow-primary: none;
+  --primary-fill: #001f6b;
+  --paper: #ffffff;
+  --canvas-glow: transparent;
+  --pen-body: #001f6b;
+  --pen-highlight: #0031a8;
+  --pen-accent: #dbe7ff;
+  --pen-nib-line: #001f6b;
+}
+
+html.dark.high-contrast {
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #0a0a0a;
+  --card-foreground: #ffffff;
+  --popover: #0a0a0a;
+  --popover-foreground: #ffffff;
+  --primary: #ffe066;
+  --primary-foreground: #000000;
+  --secondary: #1a1a1a;
+  --secondary-foreground: #ffffff;
+  --muted: #141414;
+  --muted-foreground: #f3f4f6;
+  --accent: #242424;
+  --accent-foreground: #ffe066;
+  --destructive: #ff808f;
+  --border: #e4e4e7;
+  --input: #ffffff;
+  --ring: #ffe066;
+  --glass-fill: #0a0a0a;
+  --glass-solid: #0a0a0a;
+  --glass-edge: #ffffff;
+  --glass-highlight: none;
+  --shadow-glass: 0 0 0 1px #ffffff;
+  --shadow-panel: 0 0 0 1px #ffffff;
+  --control-fill: #141414;
+  --control-edge: #ffffff;
+  --shadow-control: none;
+  --shadow-primary: none;
+  --primary-fill: #ffe066;
+  --paper: #0a0a0a;
+  --canvas-glow: transparent;
+  --pen-body: #ffe066;
+  --pen-highlight: #fff0a8;
+  --pen-accent: #ffffff;
+  --pen-nib-line: #000000;
+}
+
+html.high-contrast .glass-surface,
+html.high-contrast .reading-surface,
+html.high-contrast .button-raised,
+html.high-contrast .chat-composer {
+  background: var(--glass-solid);
+  border-width: 2px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html.high-contrast .chat-composer-overlay::before {
+  background: var(--reading-background, var(--card));
+}
+
+html.high-contrast :is(button, a, input, select, [tabindex]):focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
 }
 
 @theme {
@@ -140,7 +329,7 @@
   }
   html {
     @apply font-sans;
-    font-size: 112.5%;
+    font-size: calc(112.5% * var(--text-scale));
     font-weight: 400;
     font-synthesis: none;
   }
