@@ -4,6 +4,7 @@ import {
   extractActionSteps,
   extractKeyFacts,
   isMissingLetterValue,
+  normalizeConsequences,
   normalizeQuestionAnswer,
 } from "../src/lib/explanation";
 import i18n from "../src/translations";
@@ -88,6 +89,29 @@ describe("key facts extraction", () => {
   });
 });
 
+describe("consequence disclosure value", () => {
+  test("shows consequences explicitly stated in the letter", () => {
+    expect(
+      normalizeConsequences(
+        "Jeśli nie zapłacisz, urząd naliczy odsetki.",
+        "Brak informacji w piśmie",
+      ),
+    ).toBe("Jeśli nie zapłacisz, urząd naliczy odsetki.");
+  });
+
+  test("shows a localized fallback when the letter states no consequences", () => {
+    expect(
+      normalizeConsequences(
+        "Brak informacji w piśmie",
+        "Brak informacji w piśmie",
+      ),
+    ).toBe("Brak informacji w piśmie");
+    expect(normalizeConsequences(undefined, "Missing in the letter")).toBe(
+      "Missing in the letter",
+    );
+  });
+});
+
 describe("key facts and disclaimer translations", () => {
   test("provides localized key facts labels, missing fallback, and disclaimer in PL, EN, and UK", async () => {
     if (!i18n.isInitialized) await i18n.init();
@@ -108,6 +132,10 @@ describe("key facts and disclaimer translations", () => {
       "explain.reminderDownloaded",
       "explain.reminderActionCount",
       "explain.amount",
+      "explain.showConsequences",
+      "explain.hideConsequences",
+      "explain.consequencesTitle",
+      "explain.consequencesMissing",
       "explain.missingInLetter",
       "explain.notInLetter",
       "explain.qaTitle",
@@ -138,12 +166,17 @@ describe("key facts and disclaimer translations", () => {
       }
 
       await i18n.changeLanguage("pl");
+      expect(i18n.t("explain.consequencesMissing")).toBe(
+        "Brak informacji w piśmie",
+      );
       expect(i18n.t("explain.missingInLetter")).toBe("Brak w piśmie");
       expect(i18n.t("explain.notInLetter")).toBe("Nie ma w piśmie");
       await i18n.changeLanguage("en");
+      expect(i18n.t("explain.consequencesMissing")).toBe("Missing in the letter");
       expect(i18n.t("explain.missingInLetter")).toBe("Missing in the letter");
       expect(i18n.t("explain.notInLetter")).toBe("Not in the letter");
       await i18n.changeLanguage("uk");
+      expect(i18n.t("explain.consequencesMissing")).toBe("Немає інформації в листі");
       expect(i18n.t("explain.missingInLetter")).toBe("Немає в листі");
       expect(i18n.t("explain.notInLetter")).toBe("Немає в листі");
     } finally {
