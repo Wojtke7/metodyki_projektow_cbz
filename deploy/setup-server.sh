@@ -1,18 +1,25 @@
 #!/bin/bash
-# One-time setup of a fresh Ubuntu 24.04 EC2 instance. Run as the ubuntu user:
+# One-time setup of a fresh Ubuntu EC2 instance. Run as the ubuntu user:
 #   bash setup-server.sh
 # It does not contain secrets: add GEMINI_API_KEY to /opt/prostefakty/.env afterwards.
 set -euo pipefail
 
+# Docker Engine and the Compose plugin (from the Ubuntu repositories) and rsync for uploads.
 sudo apt-get update
-sudo apt-get install -y nginx python3-venv rsync
+sudo apt-get install -y docker.io docker-compose-v2 rsync
+sudo systemctl enable --now docker
+sudo usermod -aG docker ubuntu   # takes effect at the next login
 
-sudo mkdir -p /opt/prostefakty/backend /opt/prostefakty/deploy /var/www/prostefakty
-sudo chown -R ubuntu:ubuntu /opt/prostefakty /var/www/prostefakty
+sudo mkdir -p /opt/prostefakty/deploy
+sudo chown -R ubuntu:ubuntu /opt/prostefakty
 
-# Environment file (edit the key by hand, never commit it)
+# Environment file (edit by hand, never commit it)
 if [ ! -f /opt/prostefakty/.env ]; then
-  echo "GEMINI_API_KEY=" > /opt/prostefakty/.env
+  cat > /opt/prostefakty/.env <<'ENV'
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
+SITE_ADDRESS=prostefakty.duckdns.org
+ENV
   chmod 600 /opt/prostefakty/.env
 fi
 
@@ -23,18 +30,4 @@ if [ ! -f /swapfile ]; then
   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 fi
 
-# Allow the deploy user to restart only the backend service without a password
-echo 'ubuntu ALL=(root) NOPASSWD: /usr/bin/systemctl restart prostefakty-backend, /usr/bin/systemctl is-active --quiet prostefakty-backend' \
-  | sudo tee /etc/sudoers.d/prostefakty >/dev/null
-sudo chmod 440 /etc/sudoers.d/prostefakty
-
-# systemd unit and nginx site (copied from the repo's deploy/ folder)
-sudo cp /opt/prostefakty/deploy/prostefakty-backend.service /etc/systemd/system/
-sudo cp /opt/prostefakty/deploy/nginx.conf /etc/nginx/sites-available/prostefakty
-sudo ln -sf /etc/nginx/sites-available/prostefakty /etc/nginx/sites-enabled/prostefakty
-sudo rm -f /etc/nginx/sites-enabled/default
-sudo nginx -t && sudo systemctl reload nginx
-
-sudo systemctl daemon-reload
-sudo systemctl enable prostefakty-backend
-echo "Setup done. Put the real GEMINI_API_KEY in /opt/prostefakty/.env, then run the Deploy workflow."
+echo "Setup done. Put GEMINI_API_KEY and SITE_ADDRESS in /opt/prostefakty/.env, then run the Deploy workflow."

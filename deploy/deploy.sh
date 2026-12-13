@@ -1,10 +1,20 @@
 #!/bin/bash
-# Runs ON the server after files are uploaded. Installs dependencies and restarts the API.
+# Runs ON the server after the workflow has uploaded docker-compose.yml.
+# Usage: deploy.sh <image-tag>
+# Pulls the images built by GitHub Actions and restarts the containers.
 set -euo pipefail
-cd /opt/prostefakty/backend
-[ -d .venv ] || python3 -m venv .venv
-.venv/bin/pip install --quiet -r requirements.txt
-sudo systemctl restart prostefakty-backend
-sleep 2
-sudo systemctl is-active --quiet prostefakty-backend
-echo "Backend restarted."
+TAG="${1:?image tag required}"
+cd /opt/prostefakty
+
+# Remember the tag so that "docker compose up" later uses the same version.
+if grep -q '^IMAGE_TAG=' .env; then
+  sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$TAG/" .env
+else
+  echo "IMAGE_TAG=$TAG" >> .env
+fi
+
+docker compose pull
+docker compose up -d --remove-orphans
+docker image prune -f >/dev/null
+docker compose ps
+echo "Deployed $TAG."

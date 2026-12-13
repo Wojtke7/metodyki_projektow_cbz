@@ -51,3 +51,15 @@ jobs:
       - run: bun run build
         env:
           VITE_API_URL: /
+
+  docker:
+    name: Docker images (build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      # docker-compose.yml reads .env (env_file); the example file is enough to build and validate.
+      - run: cp .env.example .env
+      # Build only (no push) to catch Dockerfile and Compose errors before merge.
+      - run: docker buildx bake -f docker-compose.yml
+      - run: docker compose config --quiet
