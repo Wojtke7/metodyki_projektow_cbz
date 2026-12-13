@@ -20,6 +20,38 @@ from app.schemas import AskResponse, ExplainResponse, coerce_string_list
 
 logger = logging.getLogger(__name__)
 
+# Result of the last AI connectivity check, reused for a short time so that frequent
+# monitoring calls do not send a request to Gemini every time.
+_AI_CHECK_TTL_SECONDS = 60.0
+_AI_CHECK_TIMEOUT_MS = 5000
+_ai_check_cache: tuple[float, bool] | None = None
+
+
+def check_ai_connection() -> bool:
+    """Return True if the Gemini API accepts our key and knows the configured model.
+
+    Uses a metadata request (``models.get``): it does not generate text, so it does not use
+    the generation quota, and it never sends any letter content. The result is cached.
+    """
+    global _ai_check_cache
+    now = time.monotonic()
+    if _ai_check_cache is not None and now - _ai_check_cache[0] < _AI_CHECK_TTL_SECONDS:
+        return _ai_check_cache[1]
+
+    try:
+        client = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options=types.HttpOptions(timeout=_AI_CHECK_TIMEOUT_MS),
+        )
+        client.models.get(model=settings.gemini_model)
+        ok = True
+    except Exception as exc:
+        logger.error("AI health check failed (%s)", type(exc).__name__)
+        ok = False
+
+    _ai_check_cache = (now, ok)
+    return ok
+
 # Path to system prompt in prompts/ directory
 _PROMPTS_DIR = Path(__file__).resolve().parent.parent.parent / "prompts"
 _PROMPT_PATH = _PROMPTS_DIR / "system_prompt.txt"
@@ -266,7 +298,8 @@ def answer_question(
             ),
         )
     except Exception as exc:
-        logger.error("Gemini API call failed: %s", exc)
+        # Log only the error type: provider messages can echo parts of the request (US-41).
+        logger.error("Gemini API call failed (%s)", type(exc).__name__)
         raise RuntimeError("The AI service did not respond. Please try again later.") from exc
 
     raw = response.text

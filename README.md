@@ -96,6 +96,38 @@ Open http://localhost/. Stop with `Ctrl+C`, or `docker compose down` if it runs 
 - **Build the images only:** `docker compose build`.
 - **Production:** the pipeline builds both images, pushes them to GitHub Container Registry and deploys them to the server. See [docs/deployment.md](docs/deployment.md).
 
+## Monitoring and logs
+
+**Health endpoints**
+
+| Endpoint | Meaning |
+| :--- | :--- |
+| `GET /health` | The server is running (`{"status":"ok"}`). Used by Docker and by the deploy workflow. |
+| `GET /health/ai` | The server is running **and** the AI service accepts our key and model. Returns `200 {"status":"ok","ai":"ok"}` or `503 {"status":"degraded","ai":"error"}`. The result is cached for 60 s and the check never sends letter content. |
+
+**External check and alerts (UptimeRobot)**
+
+1. Create a free account at [uptimerobot.com](https://uptimerobot.com) (one shared team account).
+2. **Add New Monitor**: type *Keyword*, URL `https://prostefakty.duckdns.org/health/ai`, keyword `"ai":"ok"` (alert when the keyword is missing), interval **5 minutes**.
+3. **Alert contacts**: add the team e-mail addresses and a *Microsoft Teams* integration (a Teams Workflows webhook that posts to the team channel). Assign them to the monitor, for both "down" and "up" events.
+
+**Reading the logs on the server**
+
+```bash
+ssh -i ~/.ssh/prostefakty_deploy ubuntu@<EC2_HOST>
+cd /opt/prostefakty
+docker compose logs -f --tail 100 backend     # API and AI errors
+docker compose logs --tail 100 web            # HTTPS and access problems
+```
+
+Logs rotate automatically (3 files of 10 MB per container). The backend never writes letter text, questions or AI answers to the logs; errors contain only the error type. A test (`backend/tests/test_health_monitoring.py`) checks this.
+
+**Testing the alert** (do it at a time agreed with the team, because the site is down for a few minutes)
+
+1. `docker compose stop backend` on the server.
+2. Within 5 to 10 minutes a "Down" e-mail and a Teams message should arrive. `https://prostefakty.duckdns.org/health/ai` returns 502.
+3. `docker compose start backend`. An "Up" notification should arrive.
+
 ## Privacy and safety principles
 
 - Process document originals and images temporarily; do not retain them as a permanent document archive.

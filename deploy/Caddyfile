@@ -4,7 +4,7 @@
 	encode gzip
 
 	# API: same paths as the previous nginx setup (prefix match also covers /explain/file, /ask/file).
-	@api path /explain* /ask* /health /docs* /redoc* /openapi.json
+	@api path /explain* /ask* /health* /docs* /redoc* /openapi.json
 	handle @api {
 		# Allow the 10 MiB file limit plus multipart framing.
 		request_body {
