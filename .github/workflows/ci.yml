@@ -58,9 +58,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      # docker-compose.yml reads .env (env_file); the example file is enough to build and validate.
+      - run: cp .env.example .env
       # Build only (no push) to catch Dockerfile and Compose errors before merge.
       - run: docker buildx bake -f docker-compose.yml
-      - name: Validate Compose file
-        run: |
-          cp .env.example .env
-          docker compose config --quiet
+      - run: docker compose config --quiet
