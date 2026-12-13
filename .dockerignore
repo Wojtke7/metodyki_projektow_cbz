@@ -10,7 +10,7 @@ tests
 !.env.example
 
 # Python
-__pycache__/
+**/__pycache__/
 *.py[cod]
 .venv/
 venv/
@@ -19,9 +19,9 @@ venv/
 .mypy_cache/
 
 # Node
-node_modules/
-dist/
-coverage/
+**/node_modules
+**/dist
+**/coverage
 
 # Editors, OS, logs
 .vscode/

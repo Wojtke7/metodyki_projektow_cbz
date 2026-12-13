@@ -54,6 +54,8 @@ These are planned technologies, not a claim that every feature has already been 
 ├── backend/    FastAPI service
 ├── prompts/    AI prompts and output schemas
 ├── tests/      automated tests
+├── docker-compose.yml  whole application (backend + web); see docs/deployment.md
+├── deploy/     Caddyfile and server scripts
 ├── .env.example      template for local configuration (copy to .env, never commit .env)
 ├── .gitignore        files Git must not track
 ├── .dockerignore     files excluded from Docker builds
