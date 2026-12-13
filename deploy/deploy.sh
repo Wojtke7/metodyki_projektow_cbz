@@ -14,6 +14,13 @@ else
 fi
 
 docker compose pull
+
+# The web container runs as an unprivileged user (uid 10001). Volumes created by earlier
+# versions belong to root, so hand them over; harmless when already correct.
+docker run --rm --user root --entrypoint chown \
+  -v prostefakty_caddy_data:/data -v prostefakty_caddy_config:/config \
+  "ghcr.io/wojtke7/prostefakty-web:$TAG" -R 10001:10001 /data /config
+
 docker compose up -d --remove-orphans
 docker image prune -f >/dev/null
 docker compose ps

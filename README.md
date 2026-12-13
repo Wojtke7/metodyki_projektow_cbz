@@ -76,6 +76,26 @@ These are planned technologies, not a claim that every feature has already been 
 
 Each folder holds a short README so that it is visible on GitHub. Inside `frontend/` and `backend/`, the team chooses the internal layout when implementation starts.
 
+## Running the application with Docker
+
+The whole application (backend and frontend) starts with one command. You need [Docker](https://docs.docker.com/get-docker/) with Compose.
+
+```bash
+cp .env.example .env      # then set GEMINI_API_KEY in .env (never commit this file)
+docker compose up --build
+```
+
+Open http://localhost/. Stop with `Ctrl+C`, or `docker compose down` if it runs in the background (`up -d`).
+
+| Image | Built from | Contents |
+| :--- | :--- | :--- |
+| `backend` | [`backend/Dockerfile`](backend/Dockerfile) | FastAPI with Tesseract (OCR). Not published outside the Compose network. |
+| `web` | [`frontend/Dockerfile`](frontend/Dockerfile) | The built React PWA served by Caddy, which also proxies the API ([`deploy/Caddyfile`](deploy/Caddyfile)). |
+
+- **Configuration and secrets** come from environment variables in `.env`. They are not copied into the images.
+- **Build the images only:** `docker compose build`.
+- **Production:** the pipeline builds both images, pushes them to GitHub Container Registry and deploys them to the server. See [docs/deployment.md](docs/deployment.md).
+
 ## Privacy and safety principles
 
 - Process document originals and images temporarily; do not retain them as a permanent document archive.

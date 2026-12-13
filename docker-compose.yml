@@ -22,6 +22,9 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
     restart: unless-stopped
+    # Lets the non-root Caddy user listen on ports 80 and 443 inside the container.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
     depends_on:
       backend:
         condition: service_healthy

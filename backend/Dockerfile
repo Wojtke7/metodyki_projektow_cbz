@@ -1,7 +1,8 @@
 # Backend image. Build from the repository root:
 #   docker build -f backend/Dockerfile -t prostefakty-backend .
 # The context is the repository root because the backend reads ../prompts at runtime.
-FROM python:3.13-slim
+# Exact version of the base image (Debian 13).
+FROM python:3.13.18-slim-trixie
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
