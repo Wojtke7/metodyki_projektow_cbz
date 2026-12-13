@@ -108,7 +108,7 @@ Open http://localhost/. Stop with `Ctrl+C`, or `docker compose down` if it runs 
 **External check and alerts (UptimeRobot)**
 
 1. Create a free account at [uptimerobot.com](https://uptimerobot.com) (one shared team account).
-2. **Add New Monitor**: type *Keyword*, URL `https://prostefakty.duckdns.org/health/ai`, keyword `"ai":"ok"` (alert when the keyword is missing), interval **5 minutes**.
+2. **Add New Monitor**: type *HTTP(s)*, URL `https://prostefakty.duckdns.org/health/ai`, interval **5 minutes**. No keyword is needed (keyword monitors are a paid feature): `/health/ai` answers `503` when the AI service fails, and UptimeRobot treats any non-2xx answer as "down". Do not use the pages suggested by the onboarding wizard (`/pricing`, `/cart`, ...): the app answers `200` for every path, so they would always be "up".
 3. **Alert contacts**: add the team e-mail addresses and a *Microsoft Teams* integration (a Teams Workflows webhook that posts to the team channel). Assign them to the monitor, for both "down" and "up" events.
 
 **Reading the logs on the server**
