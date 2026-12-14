@@ -1,8 +1,47 @@
+import { extractActionSteps, isMissingLetterValue } from "@/lib/explanation";
+
 export type CalendarDate = {
   year: number;
   month: number;
   day: number;
 };
+
+export type DeadlineCalendarLabels = {
+  deadline: string;
+  amount: string;
+  actions: string;
+  summary: string;
+};
+
+export type DeadlineCalendarDetails = {
+  deadline: string;
+  amount?: string | null;
+  actions?: string[] | null;
+  summary?: string | null;
+  labels?: Partial<DeadlineCalendarLabels>;
+};
+
+export type DeadlineCalendarInput = string | DeadlineCalendarDetails;
+
+export type DeadlineReminderPreview = {
+  date: CalendarDate;
+  formattedDate: string;
+  deadline: string;
+  title: string;
+  description: string;
+  amount: string | null;
+  actions: string[];
+  summary: string | null;
+};
+
+const DEFAULT_LABELS: DeadlineCalendarLabels = {
+  deadline: "Termin",
+  amount: "Kwota",
+  actions: "Co zrobić",
+  summary: "Podsumowanie",
+};
+
+const MAX_SUMMARY_LENGTH = 96;
 
 const MONTH_NUMBERS = new Map<string, number>([
   ["stycznia", 1],
@@ -210,12 +249,152 @@ function textHash(value: string) {
   return (hash >>> 0).toString(16);
 }
 
-export function buildDeadlineCalendar(deadline: string, now = new Date()) {
-  const text = deadline.trim();
-  const date = parseDeadlineDate(text);
+function formatDisplayDate(date: CalendarDate) {
+  return `${pad(date.day)}.${pad(date.month)}.${date.year}`;
+}
+
+function collapseWhitespace(value: string) {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+function stripTrailingSentencePunctuation(value: string) {
+  return value.replace(/[.!?]+$/u, "").trim();
+}
+
+function firstSentence(value: string) {
+  const collapsed = collapseWhitespace(value);
+  const match = collapsed.match(/^.+?[.!?](?=\s|$)/u);
+  return stripTrailingSentencePunctuation(match ? match[0] : collapsed);
+}
+
+function truncateText(value: string, maxLength: number) {
+  if (value.length <= maxLength) return value;
+  const slice = value.slice(0, Math.max(1, maxLength - 1));
+  const lastSpace = slice.lastIndexOf(" ");
+  const cut =
+    lastSpace >= Math.floor(maxLength * 0.5)
+      ? slice.slice(0, lastSpace)
+      : slice;
+  return `${cut.trimEnd()}…`;
+}
+
+function containsNormalized(haystack: string, needle: string) {
+  return collapseWhitespace(haystack)
+    .toLowerCase()
+    .includes(collapseWhitespace(needle).toLowerCase());
+}
+
+function buildReminderTitle(
+  deadline: string,
+  amount: string | null,
+  actions: string[],
+  summary: string | null,
+) {
+  const base =
+    actions.length > 0
+      ? stripTrailingSentencePunctuation(collapseWhitespace(actions[0]))
+      : summary
+        ? firstSentence(summary)
+        : collapseWhitespace(deadline);
+
+  if (!amount || containsNormalized(base, amount)) {
+    return truncateText(base, MAX_SUMMARY_LENGTH);
+  }
+
+  const suffix = ` — ${amount}`;
+  const available = MAX_SUMMARY_LENGTH - suffix.length;
+  if (available < 12) {
+    return truncateText(`${base}${suffix}`, MAX_SUMMARY_LENGTH);
+  }
+
+  return `${truncateText(base, available)}${suffix}`;
+}
+
+function buildReminderDescription(
+  deadline: string,
+  amount: string | null,
+  actions: string[],
+  summary: string | null,
+  labels: DeadlineCalendarLabels,
+) {
+  const lines: string[] = [`${labels.deadline}: ${deadline}`];
+
+  if (amount) {
+    lines.push(`${labels.amount}: ${amount}`);
+  }
+
+  if (actions.length > 0) {
+    lines.push("");
+    lines.push(`${labels.actions}:`);
+    for (const action of actions) {
+      lines.push(`• ${action}`);
+    }
+  } else if (summary) {
+    lines.push("");
+    lines.push(`${labels.summary}: ${summary}`);
+  }
+
+  return lines.join("\n");
+}
+
+export function buildDeadlineReminderPreview(
+  input: DeadlineCalendarInput,
+): DeadlineReminderPreview | null {
+  const details: DeadlineCalendarDetails =
+    typeof input === "string" ? { deadline: input } : input;
+  const deadline = details.deadline.trim();
+  const date = parseDeadlineDate(deadline);
   if (!date) return null;
 
-  const uid = `deadline-${formatIcsDate(date)}-${textHash(text)}@prostefakty`;
+  const amount = isMissingLetterValue(details.amount)
+    ? null
+    : details.amount!.trim();
+  const actions = extractActionSteps(details.actions);
+  const summary = isMissingLetterValue(details.summary)
+    ? null
+    : details.summary!.trim();
+  const labels: DeadlineCalendarLabels = {
+    deadline: details.labels?.deadline ?? DEFAULT_LABELS.deadline,
+    amount: details.labels?.amount ?? DEFAULT_LABELS.amount,
+    actions: details.labels?.actions ?? DEFAULT_LABELS.actions,
+    summary: details.labels?.summary ?? DEFAULT_LABELS.summary,
+  };
+
+  const title = buildReminderTitle(deadline, amount, actions, summary);
+  const description = buildReminderDescription(
+    deadline,
+    amount,
+    actions,
+    summary,
+    labels,
+  );
+
+  return {
+    date,
+    formattedDate: formatDisplayDate(date),
+    deadline,
+    title,
+    description,
+    amount,
+    actions,
+    summary,
+  };
+}
+
+export function buildDeadlineCalendar(
+  input: DeadlineCalendarInput,
+  now = new Date(),
+) {
+  const preview = buildDeadlineReminderPreview(input);
+  if (!preview) return null;
+
+  const { date, title, description } = preview;
+  const uidSource = [
+    preview.deadline,
+    preview.amount ?? "",
+    ...preview.actions,
+  ].join("|");
+  const uid = `deadline-${formatIcsDate(date)}-${textHash(uidSource)}@prostefakty`;
   const contents = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -226,8 +405,13 @@ export function buildDeadlineCalendar(deadline: string, now = new Date()) {
     `DTSTAMP:${formatUtcStamp(now)}`,
     `DTSTART;VALUE=DATE:${formatIcsDate(date)}`,
     `DTEND;VALUE=DATE:${formatIcsDate(nextDay(date))}`,
-    foldIcsLine(`SUMMARY:${escapeIcsText(text)}`),
-    foldIcsLine(`DESCRIPTION:${escapeIcsText(text)}`),
+    foldIcsLine(`SUMMARY:${escapeIcsText(title)}`),
+    foldIcsLine(`DESCRIPTION:${escapeIcsText(description)}`),
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "TRIGGER:-P1D",
+    foldIcsLine(`DESCRIPTION:${escapeIcsText(title)}`),
+    "END:VALARM",
     "END:VEVENT",
     "END:VCALENDAR",
   ].join("\r\n");
@@ -238,9 +422,9 @@ export function buildDeadlineCalendar(deadline: string, now = new Date()) {
   };
 }
 
-export function downloadDeadlineCalendar(deadline: string) {
-  const file = buildDeadlineCalendar(deadline);
-  if (!file || typeof document === "undefined") return;
+export function downloadDeadlineCalendar(input: DeadlineCalendarInput) {
+  const file = buildDeadlineCalendar(input);
+  if (!file || typeof document === "undefined") return false;
 
   const url = URL.createObjectURL(
     new Blob([file.contents], { type: "text/calendar;charset=utf-8" }),
@@ -252,4 +436,5 @@ export function downloadDeadlineCalendar(deadline: string) {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+  return true;
 }

@@ -1,7 +1,8 @@
-import { ChevronsRight, CircleDashed, FileText } from "lucide-react";
+import { ChevronsRight, FileText, Settings } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 
+import { BrandPenIcon } from "@/components/BrandPenIcon";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -12,14 +13,9 @@ const sections = [
     marker: <FileText className="size-5 lg:size-6" />,
   },
   {
-    id: "section-2",
-    labelKey: "nav.section2",
-    marker: <CircleDashed className="size-5 lg:size-6" />,
-  },
-  {
-    id: "section-3",
-    labelKey: "nav.section3",
-    marker: <CircleDashed className="size-5 lg:size-6" />,
+    id: "settings",
+    labelKey: "nav.settings",
+    marker: <Settings className="size-5 lg:size-6" />,
   },
 ] as const;
 
@@ -74,12 +70,7 @@ export function MainNav({
         className="mb-2 hidden h-14 shrink-0 items-center overflow-hidden select-none lg:flex"
       >
         <span className="grid size-14 shrink-0 place-items-center">
-          <img
-            src="/favicon.svg"
-            alt=""
-            draggable={false}
-            className="size-11"
-          />
+          <BrandPenIcon className="size-11" />
         </span>
         <motion.span
           initial={false}
@@ -99,7 +90,7 @@ export function MainNav({
           aria-controls="main-content"
           onClick={() => onSectionChange(section.id)}
           className={cn(
-            "h-14 min-w-0 flex-1 flex-col gap-1 rounded-2xl px-1 py-2 text-[11px] lg:h-14 lg:w-full lg:min-w-0 lg:flex-none lg:flex-row lg:justify-start lg:gap-0 lg:overflow-hidden lg:rounded-[22px] lg:px-0 lg:py-0",
+            "h-14 min-w-0 flex-1 flex-col gap-1 rounded-2xl px-1 py-2 text-[0.72rem] lg:h-14 lg:w-full lg:min-w-0 lg:flex-none lg:flex-row lg:justify-start lg:gap-0 lg:overflow-hidden lg:rounded-[22px] lg:px-0 lg:py-0",
             activeSection !== section.id && "text-muted-foreground",
           )}
         >

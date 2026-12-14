@@ -1,0 +1,30 @@
+# Caddy serves the frontend, proxies the API and obtains the HTTPS certificate by itself.
+# SITE_ADDRESS is set in .env: the domain in production, ":80" (plain HTTP) for local runs.
+{$SITE_ADDRESS::80} {
+	encode gzip
+
+	# API: same paths as the previous nginx setup (prefix match also covers /explain/file, /ask/file).
+	@api path /explain* /ask* /health* /docs* /redoc* /openapi.json
+	handle @api {
+		# Allow the 10 MiB file limit plus multipart framing.
+		request_body {
+			max_size 11MB
+		}
+		reverse_proxy backend:8000 {
+			# The rate limiter in the backend reads the client address from X-Real-IP.
+			header_up X-Real-IP {remote_host}
+			transport http {
+				# OCR may take up to 60 s plus the AI call.
+				response_header_timeout 120s
+				read_timeout 120s
+			}
+		}
+	}
+
+	# React SPA
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

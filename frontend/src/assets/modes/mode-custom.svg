@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-hidden="true">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EDE7FF"/>
+      <stop offset="55%" stop-color="#DCE6FF"/>
+      <stop offset="100%" stop-color="#BFD6FF"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F1F5FF"/>
+    </linearGradient>
+    <linearGradient id="navyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#254A8E"/>
+      <stop offset="100%" stop-color="#142D63"/>
+    </linearGradient>
+    <linearGradient id="amberGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFD275"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="tealGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="coralGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDA4AF"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#142D63" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="240" r="220" fill="url(#glow)"/>
+
+  <!-- Decorative subtle orbits -->
+  <circle cx="96" cy="116" r="26" fill="#C7DBFF" opacity="0.55"/>
+  <circle cx="426" cy="388" r="34" fill="#D8CCFF" opacity="0.6"/>
+
+  <!-- Color swatch fan behind top-right -->
+  <g filter="url(#softShadow)" transform="translate(330 120)">
+    <g transform="rotate(24)">
+      <rect x="-24" y="-68" width="48" height="104" rx="18" fill="url(#coralGrad)" stroke="#142D63" stroke-width="6"/>
+    </g>
+    <g transform="rotate(8)">
+      <rect x="-24" y="-72" width="48" height="108" rx="18" fill="url(#amberGrad)" stroke="#142D63" stroke-width="6"/>
+    </g>
+    <g transform="rotate(-10)">
+      <rect x="-24" y="-74" width="48" height="110" rx="18" fill="url(#tealGrad)" stroke="#142D63" stroke-width="6"/>
+    </g>
+    <circle cx="0" cy="20" r="10" fill="#FFFFFF" stroke="#142D63" stroke-width="5"/>
+  </g>
+
+  <!-- Main tactile equalizer & settings panel -->
+  <g filter="url(#softShadow)">
+    <rect x="86" y="138" width="308" height="248" rx="44" fill="url(#cardGrad)" stroke="#142D63" stroke-width="8"/>
+    <!-- Subtle top highlight -->
+    <path d="M126 150 H354" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.9"/>
+
+    <!-- Row 1: Toggle switch (ON) -->
+    <rect x="122" y="178" width="114" height="54" rx="27" fill="url(#navyGrad)" stroke="#142D63" stroke-width="6"/>
+    <circle cx="208" cy="205" r="19" fill="#AFC8FF" stroke="#FFFFFF" stroke-width="4"/>
+
+    <!-- Row 1 right: Sound wave badge -->
+    <rect x="256" y="178" width="102" height="54" rx="22" fill="#E6EEFF" stroke="#142D63" stroke-width="6"/>
+    <g stroke="#142D63" stroke-width="6" stroke-linecap="round">
+      <line x1="280" y1="200" x2="280" y2="210"/>
+      <line x1="294" y1="192" x2="294" y2="218"/>
+      <line x1="308" y1="188" x2="308" y2="222"/>
+      <line x1="322" y1="195" x2="322" y2="215"/>
+      <line x1="336" y1="201" x2="336" y2="209"/>
+    </g>
+
+    <!-- Row 2: Slider 1 -->
+    <rect x="122" y="266" width="236" height="20" rx="10" fill="#DCE6F8" stroke="#142D63" stroke-width="5"/>
+    <rect x="122" y="266" width="152" height="20" rx="10" fill="url(#amberGrad)" stroke="#142D63" stroke-width="5"/>
+    <circle cx="274" cy="276" r="22" fill="#FFFFFF" stroke="#142D63" stroke-width="7"/>
+    <circle cx="274" cy="276" r="8" fill="#F59E0B"/>
+
+    <!-- Row 3: Slider 2 -->
+    <rect x="122" y="326" width="236" height="20" rx="10" fill="#DCE6F8" stroke="#142D63" stroke-width="5"/>
+    <rect x="122" y="326" width="88" height="20" rx="10" fill="url(#tealGrad)" stroke="#142D63" stroke-width="5"/>
+    <circle cx="210" cy="336" r="22" fill="#FFFFFF" stroke="#142D63" stroke-width="7"/>
+    <circle cx="210" cy="336" r="8" fill="#0D9488"/>
+  </g>
+
+  <!-- Floating sparkle pill bottom-right -->
+  <g filter="url(#softShadow)" transform="translate(384 358)">
+    <circle cx="0" cy="0" r="46" fill="url(#navyGrad)" stroke="#142D63" stroke-width="7"/>
+    <circle cx="0" cy="0" r="36" fill="none" stroke="#AFC8FF" stroke-width="3" opacity="0.45"/>
+    <!-- 4-point star sparkle -->
+    <path d="M0 -22 C3 -8 8 -3 22 0 C8 3 3 8 0 22 C-3 8 -8 3 -22 0 C-8 -3 -3 -8 0 -22 Z" fill="#FFD275"/>
+  </g>
+
+  <!-- Accent sparkles -->
+  <path d="M116 96 C118 104 122 108 130 110 C122 112 118 116 116 124 C114 116 110 112 102 110 C110 108 114 104 116 96 Z" fill="#142D63"/>
+  <path d="M418 228 C419.5 234 422 236.5 428 238 C422 239.5 419.5 242 418 248 C416.5 242 414 239.5 408 238 C414 236.5 416.5 234 418 228 Z" fill="#F59E0B"/>
+</svg>

@@ -72,7 +72,7 @@ export function StepByStepDialog({
                       total: steps.length,
                     })}
                   </p>
-                  <h2 id={titleId} className="mt-1 text-[22px] leading-snug">
+                  <h2 id={titleId} className="mt-1 text-[1.22rem] leading-snug">
                     {t("explain.stepByStep")}
                   </h2>
                 </div>
@@ -113,7 +113,7 @@ export function StepByStepDialog({
               aria-live="polite"
               className="min-h-0 flex-1 overflow-y-auto p-6 sm:p-8"
             >
-              <p className="text-[20px] leading-relaxed wrap-anywhere sm:text-[24px]">
+              <p className="text-[1.12rem] leading-relaxed wrap-anywhere sm:text-[1.33rem]">
                 {steps[stepIndex]}
               </p>
             </div>

@@ -8,7 +8,8 @@ import {
 import { useEffect, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
-import avatar from "@/assets/prostefakty-avatar.svg";
+import { BrandPenGeometry } from "@/components/BrandPenIcon";
+import { useSettings } from "@/hooks/useSettings";
 import {
   penKeyframes,
   writingStrokes,
@@ -58,6 +59,7 @@ function WritingLine({
 
 export function DocumentExplanationLoadingState() {
   const { t } = useTranslation();
+  const { homieTone } = useSettings();
   const reducedMotion = useSyncExternalStore(
     subscribeToReducedMotion,
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -106,22 +108,24 @@ export function DocumentExplanationLoadingState() {
         >
           <g transform="rotate(-18)">
             {/* Anchor the avatar's nib tip to the writing position. */}
-            <image
-              href={avatar}
+            <svg
+              viewBox="120 24 210 840"
               x={-(102 / 210) * 20}
               y={-(824 / 840) * 80}
               width="20"
               height="80"
-            />
+            >
+              <BrandPenGeometry />
+            </svg>
           </g>
         </motion.g>
       </svg>
       <div className="text-center">
-        <h2 role="status" className="text-[20px] sm:text-[24px]">
-          {t("explain.pending")}
+        <h2 role="status" className="text-[1.12rem] sm:text-[1.33rem]">
+          {homieTone ? t("homieUi.pending") : t("explain.pending")}
         </h2>
-        <p className="mt-[8px] text-[14px] leading-relaxed text-muted-foreground">
-          {t("explain.soon")}
+        <p className="mt-[8px] text-[0.8rem] leading-relaxed text-muted-foreground">
+          {homieTone ? t("homieUi.soon") : t("explain.soon")}
         </p>
       </div>
     </section>
