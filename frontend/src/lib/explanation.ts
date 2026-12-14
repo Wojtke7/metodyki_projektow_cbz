@@ -104,6 +104,15 @@ export function extractActionSteps(
     .filter((step) => !isMissingLetterValue(step));
 }
 
+export function normalizeConsequences(
+  consequences: string | null | undefined,
+  missingFallback: string,
+): string {
+  return isMissingLetterValue(consequences)
+    ? missingFallback
+    : (consequences?.trim() ?? missingFallback);
+}
+
 export type NormalizedQuestionAnswer = {
   answer: string;
   foundInLetter: boolean;

@@ -5,6 +5,7 @@ import {
   Calendar,
   CalendarPlus,
   Check,
+  ChevronDown,
   Info,
   ListChecks,
   Loader2,
@@ -13,7 +14,7 @@ import {
   Square,
   Volume2,
 } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { DocumentExplanation } from "@/api/explain";
@@ -31,6 +32,7 @@ import {
 import {
   extractActionSteps,
   extractKeyFacts,
+  normalizeConsequences,
   normalizeQuestionAnswer,
 } from "@/lib/explanation";
 import {
@@ -815,8 +817,14 @@ function ExplanationDetails({
   explanation: DocumentExplanation;
 }) {
   const { t } = useTranslation();
+  const [consequencesOpen, setConsequencesOpen] = useState(false);
+  const consequencesPanelId = useId();
   const steps = extractActionSteps(explanation.action_checklist);
   const { deadlines, amount } = extractKeyFacts(explanation);
+  const consequences = normalizeConsequences(
+    explanation.consequences,
+    t("explain.consequencesMissing"),
+  );
   const sections = [
     { id: "actions", title: t("explain.actions"), items: steps },
     {
@@ -826,10 +834,46 @@ function ExplanationDetails({
     },
   ] as const;
   const visibleSections = sections.filter(({ items }) => items.length > 0);
-  if (visibleSections.length === 0) return null;
 
   return (
     <div className="col-span-2 space-y-4 text-[0.9rem] leading-[1.625] lg:col-span-1 lg:@[360px]:col-span-2 lg:@[500px]:text-[1rem]">
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-expanded={consequencesOpen}
+          aria-controls={consequencesPanelId}
+          onClick={() => setConsequencesOpen((open) => !open)}
+          className="min-h-10 gap-2 rounded-xl px-3.5 text-[0.85rem] font-bold whitespace-normal"
+        >
+          <span>
+            {consequencesOpen
+              ? t("explain.hideConsequences")
+              : t("explain.showConsequences")}
+          </span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 transition-transform",
+              consequencesOpen && "rotate-180",
+            )}
+          />
+        </Button>
+        {consequencesOpen && (
+          <div
+            id={consequencesPanelId}
+            role="region"
+            aria-label={t("explain.consequencesTitle")}
+            className="mt-3 rounded-xl border border-border bg-card/60 px-4 py-3"
+          >
+            <h4 className="text-[0.85rem] leading-snug text-muted-foreground">
+              {t("explain.consequencesTitle")}
+            </h4>
+            <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{consequences}</p>
+          </div>
+        )}
+      </div>
       {visibleSections.map(({ id, title, items }) => (
         <div key={id}>
           <h4 className="text-[0.85rem] leading-snug text-muted-foreground">
