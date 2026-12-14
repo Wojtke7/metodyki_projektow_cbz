@@ -7,7 +7,10 @@ import {
   type DocumentExplanationStatus,
 } from "@/components/DocumentAttachmentsState";
 import { DocumentDrawer } from "@/components/DocumentDrawer";
-import { DocumentUploadState } from "@/components/DocumentUploadState";
+import {
+  DocumentUploadState,
+  type DocumentInputMode,
+} from "@/components/DocumentUploadState";
 import { Header } from "@/components/Header";
 import { HomieBeatPlayer } from "@/components/HomieBeatPlayer";
 import { MainNav, type MainSection } from "@/components/MainNav";
@@ -19,6 +22,7 @@ import {
 import {
   DOCUMENT_EXTENSIONS,
   MAX_DOCUMENT_SIZE_MB,
+  validatePastedText,
   removeDocumentAt,
   validateDocuments,
   type DocumentUploadError,
@@ -31,6 +35,9 @@ export function Main() {
   const currentLanguage = i18n.resolvedLanguage ?? "pl";
   const [activeSection, setActiveSection] = useState<MainSection>("documents");
   const [documents, setDocuments] = useState<File[]>([]);
+  const [inputMode, setInputMode] = useState<DocumentInputMode>("upload");
+  const [pastedText, setPastedText] = useState("");
+  const [pasteError, setPasteError] = useState("");
   const [documentsOpen, setDocumentsOpen] = useState(false);
   const [uploadErrors, setUploadErrors] = useState<DocumentUploadError[]>([]);
   const explainDocuments = useExplainDocuments();
@@ -46,9 +53,9 @@ export function Main() {
   >({});
 
   const handleExplain = useCallback(
-    (lang: string) => {
+    (lang: string, files: File[] = documents) => {
       explainDocuments.mutate(
-        { files: documents, language: lang },
+        { files, language: lang },
         {
           onSuccess: ({ language, explanations }) => {
             setExplanationsByLang((previous) => ({
@@ -61,6 +68,30 @@ export function Main() {
     },
     [documents, explainDocuments],
   );
+
+  const handleExplainPastedText = useCallback(() => {
+    const validationError = validatePastedText(pastedText);
+    if (validationError) {
+      setPasteError(
+        validationError === "empty"
+          ? t("paste.empty")
+          : t("paste.tooLong", { maxLength: 50_000 }),
+      );
+      return;
+    }
+
+    const pastedFile = new File([pastedText], t("paste.fileName"), {
+      type: "text/plain",
+    });
+    setPasteError("");
+    setInputMode("upload");
+    setPastedText("");
+    setUploadErrors([]);
+    setExplanationsByLang({});
+    setDocuments([pastedFile]);
+    explainDocuments.reset();
+    handleExplain(currentLanguage, [pastedFile]);
+  }, [currentLanguage, explainDocuments, handleExplain, pastedText, t]);
 
   const activeExplanations =
     explanationsByLang[currentLanguage] ??
@@ -127,6 +158,8 @@ export function Main() {
       stopSpeaking();
       explainDocuments.reset();
       setExplanationsByLang({});
+      setPasteError("");
+      setInputMode("upload");
       setDocuments((previous) => [...previous, ...accepted]);
     }
     setUploadErrors(errors);
@@ -143,6 +176,9 @@ export function Main() {
     setExplanationsByLang({});
     setUploadErrors([]);
     setDocuments(next);
+    setPastedText("");
+    setPasteError("");
+    setInputMode("upload");
     if (next.length === 0) setDocumentsOpen(false);
   };
 
@@ -247,6 +283,19 @@ export function Main() {
                   <DocumentUploadState
                     onAddDocuments={() => fileInputRef.current?.click()}
                     errors={visibleErrors}
+                    inputMode={inputMode}
+                    onInputModeChange={(mode) => {
+                      setInputMode(mode);
+                      setPasteError("");
+                    }}
+                    pastedText={pastedText}
+                    onPastedTextChange={(text) => {
+                      setPastedText(text);
+                      if (pasteError) setPasteError("");
+                    }}
+                    pasteError={pasteError}
+                    onExplainPastedText={handleExplainPastedText}
+                    isExplainingPaste={explainDocuments.isPending}
                   />
                 )
               ) : (
