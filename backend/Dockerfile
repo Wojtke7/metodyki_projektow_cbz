@@ -9,7 +9,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 
 # OCR for scanned documents (US-46).
+# "upgrade" picks up Debian security fixes published after the base image was built.
+ARG SECURITY_UPDATES_DATE=none
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-pol tesseract-ocr-osd \
     && rm -rf /var/lib/apt/lists/*
 
@@ -17,7 +20,9 @@ RUN apt-get update \
 WORKDIR /app/backend
 
 COPY backend/requirements.txt .
-RUN pip install -r requirements.txt
+# pip is removed afterwards: it is not needed at runtime and bundles libraries with known CVEs.
+RUN pip install -r requirements.txt \
+    && pip uninstall -y pip
 
 COPY backend/app ./app
 COPY prompts /app/prompts
