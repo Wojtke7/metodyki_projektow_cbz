@@ -1,0 +1,11 @@
+# Accepted CRITICAL/HIGH findings that have a fix in a library but not yet in what we use.
+# Every entry needs a reason, a Trello card and an expiry date. After that date the scan fails again.
+vulnerabilities:
+  - id: CVE-2026-116591
+    paths: ["usr/bin/caddy"]
+    expired_at: 2027-01-15
+    statement: "klauspost/compress is compiled into Caddy 2.11.9 (latest release). Waiting for a new Caddy image."
+  - id: CVE-2026-78661
+    paths: ["usr/bin/caddy"]
+    expired_at: 2027-01-15
+    statement: "golang.org/x/net is compiled into Caddy 2.11.9 (latest release). Waiting for a new Caddy image."

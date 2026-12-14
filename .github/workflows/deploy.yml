@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 # Only one production deployment at a time.
 concurrency:
@@ -31,20 +32,56 @@ jobs:
     env:
       HOST: ${{ secrets.EC2_HOST }}
       SSH_USER: ${{ secrets.EC2_USER }}
+      TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - uses: oven-sh/setup-bun@v2
-      - name: Build frontend
-        working-directory: frontend
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Changes daily, so cached "upgrade" layers pick up new security fixes.
+      - run: echo "TODAY=$(date +%F)" >> "$GITHUB_ENV"
+
+      # Images are tagged with the commit SHA (rollback = deploy an older SHA) and "latest".
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          build-args: SECURITY_UPDATES_DATE=${{ env.TODAY }}
+          push: true
+          tags: |
+            ghcr.io/wojtke7/prostefakty-backend:${{ env.TAG }}
+            ghcr.io/wojtke7/prostefakty-backend:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      - name: Build and push web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: frontend/Dockerfile
+          build-args: SECURITY_UPDATES_DATE=${{ env.TODAY }}
+          push: true
+          tags: |
+            ghcr.io/wojtke7/prostefakty-web:${{ env.TAG }}
+            ghcr.io/wojtke7/prostefakty-web:latest
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+      # Nothing is deployed when an image has a fixable CRITICAL or HIGH finding.
+      - name: Scan the images
         run: |
-          bun install --frozen-lockfile
-          bun run build
-        env:
-          # Same origin as the site: nginx proxies /explain and /health to the backend.
-          VITE_API_URL: /
+          for image in backend web; do
+            docker pull --quiet "ghcr.io/wojtke7/prostefakty-$image:$TAG"
+            scripts/scan-image.sh "ghcr.io/wojtke7/prostefakty-$image:$TAG"
+          done
 
       - name: Configure SSH
         run: |
@@ -53,18 +90,21 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
 
-      - name: Upload files
+      - name: Upload Compose file and deploy script
         run: |
           SSH="ssh -i ~/.ssh/id_deploy"
-          rsync -az --delete -e "$SSH" \
-            --exclude '.venv' --exclude '__pycache__' --exclude 'tests' \
-            backend/ "$SSH_USER@$HOST:/opt/prostefakty/backend/"
-          rsync -az --delete -e "$SSH" \
-            frontend/dist/ "$SSH_USER@$HOST:/var/www/prostefakty/"
+          rsync -az -e "$SSH" docker-compose.yml "$SSH_USER@$HOST:/opt/prostefakty/"
           rsync -az -e "$SSH" deploy/ "$SSH_USER@$HOST:/opt/prostefakty/deploy/"
 
-      - name: Install dependencies and restart
-        run: ssh -i ~/.ssh/id_deploy "$SSH_USER@$HOST" 'bash /opt/prostefakty/deploy/deploy.sh'
+      - name: Pull images and restart
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_USER: ${{ github.actor }}
+        run: |
+          # The token is short-lived and only lets the server pull the images of this repository.
+          echo "$REGISTRY_TOKEN" | ssh -i ~/.ssh/id_deploy "$SSH_USER@$HOST" \
+            "docker login ghcr.io -u '$REGISTRY_USER' --password-stdin"
+          ssh -i ~/.ssh/id_deploy "$SSH_USER@$HOST" "bash /opt/prostefakty/deploy/deploy.sh '$TAG'"
 
       - name: Health check
         env:

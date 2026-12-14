@@ -18,6 +18,9 @@
     "label": "Język"
   },
   "upload": {
+    "inputMode": "Sposób dodania pisma",
+    "modeUpload": "Dodaj plik",
+    "modePaste": "Wklej tekst",
     "dropHere": "Upuść pliki tutaj, aby przesłać",
     "addDocuments": "Dodaj dokumenty",
     "addDocument": "Dodaj dokument",
@@ -28,6 +31,14 @@
     "someRejected": "Nie dodano niektórych plików",
     "addedDocuments": "Dodane dokumenty",
     "close": "Zamknij"
+  },
+  "paste": {
+    "label": "Tekst pisma",
+    "placeholder": "Wklej tutaj treść pisma...",
+    "submit": "Wyjaśnij tekst",
+    "fileName": "Wklejony tekst.txt",
+    "empty": "Wklej tekst pisma przed wysłaniem.",
+    "tooLong": "Tekst przekracza limit {{maxLength}} znaków. Skróć go i spróbuj ponownie."
   },
   "explain": {
     "action": "Wyjaśnij dokumenty",
@@ -78,6 +89,10 @@
     "reminderDownloaded": "Pobrano plik .ics",
     "reminderActionCount": "Kroki: {{count}}",
     "amount": "Kwota",
+    "showConsequences": "Co się stanie, jeśli nic nie zrobię?",
+    "hideConsequences": "Ukryj konsekwencje",
+    "consequencesTitle": "Konsekwencje braku działania",
+    "consequencesMissing": "Brak informacji w piśmie",
     "missingInLetter": "Brak w piśmie",
     "readAloud": "Czytaj na głos",
     "stopReading": "Zatrzymaj czytanie",

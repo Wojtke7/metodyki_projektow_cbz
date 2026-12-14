@@ -7,6 +7,15 @@ export const DOCUMENT_EXTENSIONS = [
   ".png",
 ];
 export const MAX_DOCUMENT_SIZE_MB = 10;
+export const MAX_PASTED_TEXT_LENGTH = 50_000;
+
+export type PastedTextError = "empty" | "tooLong";
+
+export function validatePastedText(text: string): PastedTextError | null {
+  if (!text.trim()) return "empty";
+  if (Array.from(text).length > MAX_PASTED_TEXT_LENGTH) return "tooLong";
+  return null;
+}
 
 export function removeDocumentAt(documents: File[], index: number) {
   if (index < 0 || index >= documents.length) return documents;

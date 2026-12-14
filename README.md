@@ -54,6 +54,8 @@ These are planned technologies, not a claim that every feature has already been 
 ├── backend/    FastAPI service
 ├── prompts/    AI prompts and output schemas
 ├── tests/      automated tests
+├── docker-compose.yml  whole application (backend + web); see docs/deployment.md
+├── deploy/     Caddyfile and server scripts
 ├── .env.example      template for local configuration (copy to .env, never commit .env)
 ├── .gitignore        files Git must not track
 ├── .dockerignore     files excluded from Docker builds
@@ -73,6 +75,77 @@ These are planned technologies, not a claim that every feature has already been 
 | [`tests/`](tests/) | Automated tests (backend, frontend, end-to-end), using mocks instead of real AI calls. |
 
 Each folder holds a short README so that it is visible on GitHub. Inside `frontend/` and `backend/`, the team chooses the internal layout when implementation starts.
+
+## Running the application with Docker
+
+The whole application (backend and frontend) starts with one command. You need [Docker](https://docs.docker.com/get-docker/) with Compose.
+
+```bash
+cp .env.example .env      # then set GEMINI_API_KEY in .env (never commit this file)
+docker compose up --build
+```
+
+Open http://localhost/. Stop with `Ctrl+C`, or `docker compose down` if it runs in the background (`up -d`).
+
+| Image | Built from | Contents |
+| :--- | :--- | :--- |
+| `backend` | [`backend/Dockerfile`](backend/Dockerfile) | FastAPI with Tesseract (OCR). Not published outside the Compose network. |
+| `web` | [`frontend/Dockerfile`](frontend/Dockerfile) | The built React PWA served by Caddy, which also proxies the API ([`deploy/Caddyfile`](deploy/Caddyfile)). |
+
+- **Configuration and secrets** come from environment variables in `.env`. They are not copied into the images.
+- **Build the images only:** `docker compose build`.
+- **Production:** the pipeline builds both images, pushes them to GitHub Container Registry and deploys them to the server. See [docs/deployment.md](docs/deployment.md).
+
+## Monitoring and logs
+
+**Health endpoints**
+
+| Endpoint | Meaning |
+| :--- | :--- |
+| `GET /health` | The server is running (`{"status":"ok"}`). Used by Docker and by the deploy workflow. |
+| `GET /health/ai` | The server is running **and** the AI service accepts our key and model. Returns `200 {"status":"ok","ai":"ok"}` or `503 {"status":"degraded","ai":"error"}`. The result is cached for 60 s and the check never sends letter content. |
+
+**External check and alerts (UptimeRobot)**
+
+1. Create a free account at [uptimerobot.com](https://uptimerobot.com) (one shared team account).
+2. **Add New Monitor**: type *HTTP(s)*, URL `https://prostefakty.duckdns.org/health/ai`, interval **5 minutes**. No keyword is needed (keyword monitors are a paid feature): `/health/ai` answers `503` when the AI service fails, and UptimeRobot treats any non-2xx answer as "down". Do not use the pages suggested by the onboarding wizard (`/pricing`, `/cart`, ...): the app answers `200` for every path, so they would always be "up".
+3. **Alert contacts**: add the team e-mail addresses and a *Microsoft Teams* integration (a Teams Workflows webhook that posts to the team channel). Assign them to the monitor, for both "down" and "up" events.
+
+**Reading the logs on the server**
+
+```bash
+ssh -i ~/.ssh/prostefakty_deploy ubuntu@<EC2_HOST>
+cd /opt/prostefakty
+docker compose logs -f --tail 100 backend     # API and AI errors
+docker compose logs --tail 100 web            # HTTPS and access problems
+```
+
+Logs rotate automatically (3 files of 10 MB per container). The backend never writes letter text, questions or AI answers to the logs; errors contain only the error type. A test (`backend/tests/test_health_monitoring.py`) checks this.
+
+**Testing the alert** (do it at a time agreed with the team, because the site is down for a few minutes)
+
+1. `docker compose stop backend` on the server.
+2. Within 5 to 10 minutes a "Down" e-mail and a Teams message should arrive. `https://prostefakty.duckdns.org/health/ai` returns 502.
+3. `docker compose start backend`. An "Up" notification should arrive.
+
+## Security scanning
+
+| What | Tool | When | Fails on |
+| :--- | :--- | :--- | :--- |
+| Backend dependencies | `pip-audit` | every pull request, weekly | any known vulnerability |
+| Frontend dependencies | `bun audit` | every pull request, weekly | high and critical |
+| Docker images | Trivy (`scripts/scan-image.sh`) | every pull request, weekly, before each deploy | high and critical that have a fix |
+
+Workflows: [`security.yml`](.github/workflows/security.yml) and the "Scan the images" step of [`deploy.yml`](.github/workflows/deploy.yml). The scans look for vulnerabilities only (no secret scanning) and get no application secrets, so nothing secret is printed.
+
+**Where to see the findings:** the red check on the pull request, the run in the Actions tab (the job summary of the image scan lists every high and critical finding, also those without a fix). When the weekly run fails, a message is posted to Teams if the repository secret `TEAMS_WEBHOOK_URL` is set.
+
+**What to do with a finding**
+
+1. Fix it: `bun audit fix` in `frontend/`, a higher minimum version in `backend/requirements.txt`, or a newer base image in the `Dockerfile`.
+2. If it cannot be fixed yet, describe it on a Trello card and add it to [`.trivyignore.yaml`](.trivyignore.yaml) with the reason and an expiry date.
+
+Run locally: `docker compose build && scripts/scan-image.sh ghcr.io/wojtke7/prostefakty-backend:latest`.
 
 ## Privacy and safety principles
 

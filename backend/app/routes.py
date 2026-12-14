@@ -3,6 +3,7 @@
 Routes
 ------
 GET  /health       – liveness check; confirms the server is running.
+GET  /health/ai    – readiness check; also confirms that the AI service accepts our key and model.
 POST /explain      – accepts letter text and language, calls the AI service, returns explanation.
 POST /ask          – accepts letter text, question, and language; answers from letter only.
 POST /explain/file – extracts and explains a PDF, DOCX, or TXT upload in the chosen language.
@@ -12,11 +13,11 @@ POST /ask/file     – extracts and answers questions about uploaded PDF, DOCX, 
 import json
 from typing import Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile, status
 from pydantic import TypeAdapter, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from app.ai_service import answer_question, explain_letter
+from app.ai_service import answer_question, check_ai_connection, explain_letter
 from app.config import settings
 from app.documents import (
     DocumentTooLargeError,
@@ -125,6 +126,23 @@ def health() -> dict[str, str]:
     server is up before sending a document.
     """
     return {"status": "ok"}
+
+
+@router.get(
+    "/health/ai",
+    summary="Health check including the AI service",
+    description=(
+        "Returns 200 when the server is running and the AI service accepts our key and model, "
+        "and 503 when the AI service cannot be reached. Used by the external uptime monitor."
+    ),
+    tags=["Monitoring"],
+)
+def health_ai(response: Response) -> dict[str, str]:
+    """Readiness endpoint. No details are returned, so it is safe to expose publicly."""
+    if check_ai_connection():
+        return {"status": "ok", "ai": "ok"}
+    response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    return {"status": "degraded", "ai": "error"}
 
 
 # ---------------------------------------------------------------------------
