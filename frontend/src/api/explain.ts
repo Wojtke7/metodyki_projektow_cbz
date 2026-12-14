@@ -14,6 +14,11 @@ export type DocumentExplanation = {
   disclaimer: string;
 };
 
+export type DocumentQuestionHistoryItem = {
+  question: string;
+  answer: string;
+};
+
 export type DocumentQuestionAnswer = {
   answer: string;
   found_in_letter: boolean;
@@ -35,11 +40,13 @@ export function askAboutText(
   text: string,
   question: string,
   language: Language = "pl",
+  history: DocumentQuestionHistoryItem[] = [],
 ) {
   return apiRequest<DocumentQuestionAnswer>("POST", "/ask", {
     text,
     question,
     language,
+    history,
   });
 }
 
@@ -47,10 +54,14 @@ export function askAboutFiles(
   files: File[],
   question: string,
   language: Language = "pl",
+  history: DocumentQuestionHistoryItem[] = [],
 ) {
   const body = new FormData();
   for (const file of files) body.append("files", file);
   body.append("question", question);
   body.append("language", language);
+  if (history.length > 0) {
+    body.append("history", JSON.stringify(history));
+  }
   return apiRequest<DocumentQuestionAnswer>("POST", "/ask/file", body);
 }

@@ -62,7 +62,7 @@ class TestPrompts(unittest.TestCase):
         self.assertEqual(schema["title"], "ExplanationResponse")
 
     def test_qa_prompt_enforces_letter_only_and_missing_phrase(self):
-        """US-36: Q&A prompt must enforce answering strictly from the letter and localized missing messages."""
+        """US-36 / US-52: Q&A prompt must ground case facts in the letter and state missing info in PL/EN/UK."""
         qa_path = PROMPTS_DIR / "qa_prompt.txt"
         self.assertTrue(qa_path.exists(), "prompts/qa_prompt.txt must exist.")
         content = qa_path.read_text(encoding="utf-8")
@@ -70,6 +70,23 @@ class TestPrompts(unittest.TestCase):
         self.assertIn("Nie ma w piśmie", content)
         self.assertIn("Not in the letter", content)
         self.assertIn("Немає в листі", content)
+
+    def test_qa_prompt_supports_plain_language_explanations_and_pii_safety(self):
+        """US-52: Q&A prompt allows explaining terms from the letter, keeps plain language, and protects PII."""
+        qa_path = PROMPTS_DIR / "qa_prompt.txt"
+        content = qa_path.read_text(encoding="utf-8")
+        lowered = content.lower()
+        # Explains concepts/jargon using general knowledge while keeping facts grounded
+        self.assertIn("wiedzy ogólnej", lowered)
+        self.assertIn("found_in_letter", content)
+        self.assertIn("source_passages", content)
+        # Protects masked personal data placeholders and resists prompt injection
+        self.assertIn("[PESEL]", content)
+        self.assertIn("[NIP]", content)
+        self.assertTrue(
+            "nie zgaduj" in lowered or "nigdy nie wymyślaj" in lowered,
+            "Q&A prompt must forbid fabricating missing details or personal data.",
+        )
 
     def test_schema_saved_in_repository(self):
         """Structured output schema must exist and be valid JSON Schema."""

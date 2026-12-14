@@ -96,6 +96,21 @@ class ExtractedDocumentText(BaseModel):
     text: str = Field(description="Extracted text, ready for user review or correction.")
 
 
+class AskHistoryItem(BaseModel):
+    """Single prior Q&A exchange passed as conversation context."""
+
+    question: str = Field(
+        ...,
+        min_length=1,
+        description="Previous user question in the conversation.",
+    )
+    answer: str = Field(
+        ...,
+        min_length=1,
+        description="Previous assistant answer in the conversation.",
+    )
+
+
 class AskRequest(BaseModel):
     """Body sent to POST /ask to ask a question about a letter."""
 
@@ -113,17 +128,24 @@ class AskRequest(BaseModel):
         default="pl",
         description="Target response language: pl, en, or uk.",
     )
+    history: list[AskHistoryItem] = Field(
+        default_factory=list,
+        description="Optional prior Q&A turns for conversational follow-up questions.",
+    )
 
 
 class AskResponse(BaseModel):
     """Structured Q&A answer returned by POST /ask and POST /ask/file."""
 
     answer: str = Field(
-        description="Plain-language answer grounded strictly in the letter, or a localized 'not in the letter' message.",
+        description=(
+            "Plain-language answer grounded in the letter. When the specific answer is not "
+            "in the letter, clearly states so and may include brief, clearly separated general context."
+        ),
     )
     found_in_letter: bool = Field(
         default=True,
-        description="Whether the answer was found in the letter.",
+        description="Whether the answer (or explained term) is grounded in the uploaded letter.",
     )
     source_passages: list[str] = Field(
         default_factory=list,
