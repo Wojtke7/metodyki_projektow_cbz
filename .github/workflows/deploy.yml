@@ -45,12 +45,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Changes daily, so cached "upgrade" layers pick up new security fixes.
+      - run: echo "TODAY=$(date +%F)" >> "$GITHUB_ENV"
+
       # Images are tagged with the commit SHA (rollback = deploy an older SHA) and "latest".
       - name: Build and push backend image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: backend/Dockerfile
+          build-args: SECURITY_UPDATES_DATE=${{ env.TODAY }}
           push: true
           tags: |
             ghcr.io/wojtke7/prostefakty-backend:${{ env.TAG }}
@@ -63,12 +67,21 @@ jobs:
         with:
           context: .
           file: frontend/Dockerfile
+          build-args: SECURITY_UPDATES_DATE=${{ env.TODAY }}
           push: true
           tags: |
             ghcr.io/wojtke7/prostefakty-web:${{ env.TAG }}
             ghcr.io/wojtke7/prostefakty-web:latest
           cache-from: type=gha,scope=web
           cache-to: type=gha,scope=web,mode=max
+
+      # Nothing is deployed when an image has a fixable CRITICAL or HIGH finding.
+      - name: Scan the images
+        run: |
+          for image in backend web; do
+            docker pull --quiet "ghcr.io/wojtke7/prostefakty-$image:$TAG"
+            scripts/scan-image.sh "ghcr.io/wojtke7/prostefakty-$image:$TAG"
+          done
 
       - name: Configure SSH
         run: |
