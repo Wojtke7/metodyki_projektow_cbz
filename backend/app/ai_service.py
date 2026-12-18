@@ -18,6 +18,7 @@ from pydantic import BaseModel, field_validator
 from app.config import settings
 from app.pii import redact_pii
 from app.schemas import AskHistoryItem, AskResponse, ExplainResponse, coerce_string_list
+from app.urgency import determine_urgency
 
 logger = logging.getLogger(__name__)
 
@@ -351,6 +352,13 @@ def explain_letter(text: str, language: str | None = None) -> ExplainResponse:
         logger.error("Could not parse Gemini response (JSON validation failed)")
         raise RuntimeError("The AI service returned an unreadable response.") from exc
 
+    urgency = determine_urgency(
+        deadlines=data.deadlines,
+        consequences=data.consequences,
+        letter_text=text,
+        language=language,
+    )
+
     return ExplainResponse(
         document_type=data.document_type,
         summary=data.summary,
@@ -362,6 +370,7 @@ def explain_letter(text: str, language: str | None = None) -> ExplainResponse:
         deadlines=data.deadlines,
         amount=data.amount,
         disclaimer=data.disclaimer,
+        urgency=urgency,
     )
 
 
