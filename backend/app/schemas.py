@@ -6,6 +6,24 @@ from pydantic import BaseModel, Field, field_validator
 
 MAX_TEXT_LENGTH = 50_000
 SupportedLanguage = Literal["pl", "en", "uk"]
+UrgencyLevel = Literal["high", "medium", "low", "unknown"]
+
+
+class UrgencyInfo(BaseModel):
+    """Deterministic urgency assessment calculated from letter facts (US-81)."""
+
+    level: UrgencyLevel = Field(
+        default="unknown",
+        description="Urgency level calculated in code from deadline and consequences: high, medium, low, or unknown.",
+    )
+    reason: str = Field(
+        default="W piśmie nie podano terminu, więc nie można określić pilności sprawy.",
+        description="One-sentence plain-language explanation of why this urgency level was assigned.",
+    )
+    deadline: str | None = Field(
+        default=None,
+        description="The deadline from the letter that the urgency level is based on, or null when no deadline is present.",
+    )
 
 
 def coerce_string_list(value):
@@ -82,6 +100,10 @@ class ExplainResponse(BaseModel):
     disclaimer: str = Field(
         default="To wyjaśnienie ma charakter pomocniczy i nie jest poradą prawną. W razie wątpliwości skontaktuj się z nadawcą pisma.",
         description="Informational disclaimer.",
+    )
+    urgency: UrgencyInfo = Field(
+        default_factory=UrgencyInfo,
+        description="Deterministic urgency level, one-sentence reason, and the deadline it is based on (US-81).",
     )
 
     @field_validator("source_passages", "action_checklist", "deadlines", mode="before")

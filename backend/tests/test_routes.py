@@ -306,6 +306,7 @@ if pytest is not None:
             "deadlines",
             "amount",
             "disclaimer",
+            "urgency",
         }
         assert response.json()["explanation"] == _VALID_AI_PAYLOAD["explanation"]
         call = mock_client_cls.return_value.models.generate_content.call_args
