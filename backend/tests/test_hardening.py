@@ -180,7 +180,7 @@ class TestHardeningConsistentErrorMapping(unittest.TestCase):
 
         resp = client.post("/explain", json={"text": "Jakieś pismo"})
         self.assertEqual(resp.status_code, 502)
-        self.assertIn("unreadable response", resp.json()["detail"])
+        self.assertIn("Spróbuj ponownie za chwilę", resp.json()["detail"])
 
 
 class TestHardeningPrivacyZeroLetterInLogs(unittest.TestCase):

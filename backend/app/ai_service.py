@@ -12,6 +12,7 @@ from pathlib import Path
 import time
 
 import google.genai as genai
+import google.genai.errors as genai_errors
 import google.genai.types as types
 from pydantic import BaseModel, field_validator
 
@@ -21,10 +22,185 @@ from app.schemas import AskHistoryItem, AskResponse, ExplainResponse, coerce_str
 
 logger = logging.getLogger(__name__)
 
+# Plain-Polish error messages returned to end users (US-63).
+# Kept free of technical details, stack traces, and document content.
+AI_TIMEOUT_USER_MESSAGE = (
+    "Odpowiedź trwa zbyt długo. Spróbuj ponownie za chwilę."
+)
+AI_UNAVAILABLE_USER_MESSAGE = (
+    "Usługa chwilowo nie odpowiada. Spróbuj ponownie za chwilę."
+)
+AI_INVALID_RESPONSE_USER_MESSAGE = (
+    "Nie udało się przygotować poprawnej odpowiedzi. Spróbuj ponownie za chwilę."
+)
+
+
+class AIServiceError(RuntimeError):
+    """Raised when the AI service fails or returns an unusable response.
+
+    ``str(exc)`` is always a safe, plain-Polish message for end users.
+    """
+
+
+class AIServiceTimeoutError(AIServiceError):
+    """Raised when the AI service exceeds the configured timeout after retries."""
+
+
+_TIMEOUT_EXCEPTION_TYPES: list[type[BaseException]] = [TimeoutError]
+try:
+    import httpx
+
+    _TIMEOUT_EXCEPTION_TYPES.append(httpx.TimeoutException)
+except ImportError:
+    pass
+try:
+    import httpx2  # type: ignore[import-not-found]
+
+    _TIMEOUT_EXCEPTION_TYPES.append(httpx2.TimeoutException)
+except ImportError:
+    pass
+_TIMEOUT_EXCEPTIONS = tuple(_TIMEOUT_EXCEPTION_TYPES)
+
+
+def _timeout_ms_from_seconds(seconds: float) -> int:
+    if seconds <= 0:
+        raise ValueError("AI timeout must be greater than zero.")
+    return max(1, int(round(seconds * 1000)))
+
+
+def _create_genai_client(timeout_seconds: float) -> genai.Client:
+    """Create a Gemini client with a per-request HTTP timeout from configuration."""
+    timeout_ms = _timeout_ms_from_seconds(timeout_seconds)
+    client_kwargs: dict[str, object] = {"api_key": settings.gemini_api_key}
+    if hasattr(types, "HttpOptions"):
+        client_kwargs["http_options"] = types.HttpOptions(timeout=timeout_ms)
+    return genai.Client(**client_kwargs)
+
+
+def _is_timeout_exception(exc: BaseException) -> bool:
+    """Return True if *exc* (or its direct cause chain) represents a timeout."""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, _TIMEOUT_EXCEPTIONS):
+            return True
+        if isinstance(current, genai_errors.APIError):
+            code = getattr(current, "code", None)
+            status_str = str(getattr(current, "status", "") or "").upper()
+            if code in (408, 504) or status_str == "DEADLINE_EXCEEDED":
+                return True
+        current = current.__cause__
+    return False
+
+
+def _is_retryable_exception(exc: BaseException) -> bool:
+    """Return True when a failed AI call should be retried."""
+    if _is_timeout_exception(exc):
+        return True
+    if isinstance(exc, genai_errors.ClientError):
+        return getattr(exc, "code", None) in (408, 429)
+    return True
+
+
+def _safe_error_label(exc: BaseException | None) -> str:
+    """Return a privacy-safe label for logs without exception text or payloads."""
+    if exc is None:
+        return "empty_response"
+    name = type(exc).__name__
+    if isinstance(exc, genai_errors.APIError):
+        code = getattr(exc, "code", None)
+        if isinstance(code, int):
+            return f"{name}(code={code})"
+    return name
+
+
+def _generate_content_with_retries(
+    *,
+    operation: str,
+    contents: str,
+    config: types.GenerateContentConfig,
+) -> str:
+    """Execute a Gemini ``generate_content`` call with timeout and bounded retries.
+
+    Logs only privacy-safe metadata (operation name, attempt counters, timeout
+    value, and exception class / numeric status code) — never letter text,
+    questions, personal data, or raw model output.
+    """
+    timeout_seconds = float(getattr(settings, "gemini_timeout_seconds", 30.0))
+    max_retries = max(0, int(getattr(settings, "gemini_max_retries", 2)))
+    backoff_seconds = max(
+        0.0, float(getattr(settings, "gemini_retry_backoff_seconds", 0.5))
+    )
+    max_attempts = max_retries + 1
+
+    try:
+        client = _create_genai_client(timeout_seconds=timeout_seconds)
+    except Exception as exc:
+        logger.error(
+            "Failed to initialize Gemini client for %s (%s)",
+            operation,
+            _safe_error_label(exc),
+        )
+        raise AIServiceError(AI_UNAVAILABLE_USER_MESSAGE) from exc
+
+    last_exc: Exception | None = None
+    timed_out = False
+    attempts_made = 0
+
+    for attempt in range(1, max_attempts + 1):
+        attempts_made = attempt
+        try:
+            response = client.models.generate_content(
+                model=settings.gemini_model,
+                contents=contents,
+                config=config,
+            )
+            if response and response.text and response.text.strip():
+                return response.text
+
+            last_exc = None
+            timed_out = False
+            logger.warning(
+                "Gemini %s call attempt %d/%d returned an empty response",
+                operation,
+                attempt,
+                max_attempts,
+            )
+        except Exception as exc:
+            last_exc = exc
+            timed_out = _is_timeout_exception(exc)
+            retryable = _is_retryable_exception(exc)
+            # Never log str(exc): provider errors can echo user text or secrets (US-41, US-63).
+            logger.warning(
+                "Gemini %s call attempt %d/%d failed (%s, timeout=%s)",
+                operation,
+                attempt,
+                max_attempts,
+                _safe_error_label(exc),
+                timed_out,
+            )
+            if not retryable:
+                break
+
+        if attempt < max_attempts and backoff_seconds > 0:
+            time.sleep(backoff_seconds * (2 ** (attempt - 1)))
+
+    logger.error(
+        "Gemini %s call failed after %d attempt(s) (%s, timeout_seconds=%.1f)",
+        operation,
+        attempts_made,
+        _safe_error_label(last_exc),
+        timeout_seconds,
+    )
+    if timed_out:
+        raise AIServiceTimeoutError(AI_TIMEOUT_USER_MESSAGE) from last_exc
+    raise AIServiceError(AI_UNAVAILABLE_USER_MESSAGE) from last_exc
+
+
 # Result of the last AI connectivity check, reused for a short time so that frequent
 # monitoring calls do not send a request to Gemini every time.
 _AI_CHECK_TTL_SECONDS = 60.0
-_AI_CHECK_TIMEOUT_MS = 5000
 _ai_check_cache: tuple[float, bool] | None = None
 
 
@@ -40,14 +216,16 @@ def check_ai_connection() -> bool:
         return _ai_check_cache[1]
 
     try:
-        client = genai.Client(
-            api_key=settings.gemini_api_key,
-            http_options=types.HttpOptions(timeout=_AI_CHECK_TIMEOUT_MS),
-        )
+        timeout_seconds = float(getattr(settings, "gemini_health_timeout_seconds", 5.0))
+        client = _create_genai_client(timeout_seconds=timeout_seconds)
         client.models.get(model=settings.gemini_model)
         ok = True
     except Exception as exc:
-        logger.error("AI health check failed (%s)", type(exc).__name__)
+        logger.error(
+            "AI health check failed (%s, timeout=%s)",
+            _safe_error_label(exc),
+            _is_timeout_exception(exc),
+        )
         ok = False
 
     _ai_check_cache = (now, ok)
@@ -300,56 +478,33 @@ def explain_letter(text: str, language: str | None = None) -> ExplainResponse:
 
     Raises:
         ValueError: if *text* is empty or language is unsupported.
-        RuntimeError: if the Gemini API call fails after retries or returns an unparseable response.
+        AIServiceTimeoutError: if the AI service times out after configured retries.
+        AIServiceError: if the Gemini API call fails or returns an unparseable response.
     """
     if not text or not text.strip():
         raise ValueError("Letter text must not be empty.")
 
-    text = redact_pii(text)
-    timeout_ms = int(getattr(settings, "gemini_timeout_seconds", 30.0) * 1000)
-    http_opts = types.HttpOptions(timeout=timeout_ms) if hasattr(types, "HttpOptions") else None
-    client_kwargs = {"api_key": settings.gemini_api_key}
-    if http_opts:
-        client_kwargs["http_options"] = http_opts
-
-    client = genai.Client(**client_kwargs)
     system_instruction = _system_instruction_for_language(language)
+    text = redact_pii(text)
+    raw = _generate_content_with_retries(
+        operation="explain",
+        contents=text,
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            response_mime_type="application/json",
+            response_schema=_GeminiExplanation,
+        ),
+    )
 
-    max_retries = getattr(settings, "gemini_max_retries", 3)
-    response = None
-    last_exc: Exception | None = None
-
-    for attempt in range(1, max_retries + 1):
-        try:
-            response = client.models.generate_content(
-                model=settings.gemini_model,
-                contents=text,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    response_mime_type="application/json",
-                    response_schema=_GeminiExplanation,
-                ),
-            )
-            if response and response.text:
-                break
-        except Exception as exc:
-            last_exc = exc
-            logger.warning("Gemini API call attempt %d failed", attempt)
-            if attempt < max_retries:
-                time.sleep(0.5 * (2 ** (attempt - 1)))
-            continue
-
-    if response is None or not response.text:
-        logger.error("Gemini API call failed after retries")
-        raise RuntimeError("The AI service did not respond. Please try again later.") from last_exc
-
-    raw = response.text
     try:
         data = _GeminiExplanation.model_validate_json(raw)
     except Exception as exc:
-        # Never log raw letter or response content to protect user privacy (US-41)
-        logger.error("Could not parse Gemini response (JSON validation failed)")
-        raise RuntimeError("The AI service returned an unreadable response.") from exc
+        # Never log raw letter or response content to protect user privacy (US-41, US-63).
+        logger.error(
+            "Could not parse Gemini explain response (%s)",
+            type(exc).__name__,
+        )
+        raise AIServiceError(AI_INVALID_RESPONSE_USER_MESSAGE) from exc
 
     return ExplainResponse(
         document_type=data.document_type,
@@ -375,6 +530,11 @@ def answer_question(
 
     Personal data in the letter, question, and any prior conversation history is
     masked via ``redact_pii`` before being sent to Gemini.
+
+    Raises:
+        ValueError: if *text* or *question* is empty or language is unsupported.
+        AIServiceTimeoutError: if the AI service times out after configured retries.
+        AIServiceError: if the Gemini API call fails or returns an unparseable response.
     """
     if not text or not text.strip():
         raise ValueError("Letter text must not be empty.")
@@ -393,57 +553,25 @@ def answer_question(
         f"--- PYTANIE UŻYTKOWNIKA / USER QUESTION ---\n{question.strip()}"
     )
 
-    timeout_ms = int(getattr(settings, "gemini_timeout_seconds", 30.0) * 1000)
-    http_opts = types.HttpOptions(timeout=timeout_ms) if hasattr(types, "HttpOptions") else None
-    client_kwargs = {"api_key": settings.gemini_api_key}
-    if http_opts:
-        client_kwargs["http_options"] = http_opts
+    raw = _generate_content_with_retries(
+        operation="qa",
+        contents=contents,
+        config=types.GenerateContentConfig(
+            system_instruction=instruction,
+            response_mime_type="application/json",
+            response_schema=_GeminiAnswer,
+        ),
+    )
 
-    client = genai.Client(**client_kwargs)
-
-    max_retries = getattr(settings, "gemini_max_retries", 3)
-    response = None
-    last_exc: Exception | None = None
-
-    for attempt in range(1, max_retries + 1):
-        try:
-            response = client.models.generate_content(
-                model=settings.gemini_model,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=instruction,
-                    response_mime_type="application/json",
-                    response_schema=_GeminiAnswer,
-                ),
-            )
-            if response and response.text:
-                break
-        except Exception as exc:
-            last_exc = exc
-            # Log only the error type: provider messages can echo parts of the request (US-41).
-            logger.warning(
-                "Gemini Q&A API call attempt %d failed (%s)",
-                attempt,
-                type(exc).__name__,
-            )
-            if attempt < max_retries:
-                time.sleep(0.5 * (2 ** (attempt - 1)))
-            continue
-
-    if response is None or not response.text:
-        logger.error(
-            "Gemini Q&A API call failed after retries (%s)",
-            type(last_exc).__name__ if last_exc else "empty response",
-        )
-        raise RuntimeError("The AI service did not respond. Please try again later.") from last_exc
-
-    raw = response.text
     try:
         data = _GeminiAnswer.model_validate_json(raw)
     except Exception as exc:
-        # Never log raw letter or response content to protect user privacy (US-41)
-        logger.error("Could not parse Gemini response (JSON validation failed)")
-        raise RuntimeError("The AI service returned an unreadable response.") from exc
+        # Never log raw letter or response content to protect user privacy (US-41, US-63).
+        logger.error(
+            "Could not parse Gemini qa response (%s)",
+            type(exc).__name__,
+        )
+        raise AIServiceError(AI_INVALID_RESPONSE_USER_MESSAGE) from exc
 
     cleaned_answer = data.answer.strip()
 

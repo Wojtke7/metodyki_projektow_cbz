@@ -69,7 +69,8 @@ All error responses return a JSON object with a `detail` message:
 | **`415`** | Unsupported Media Type | Uploaded file is corrupted or not a valid PDF, DOCX, or TXT file. | `{"detail": "The uploaded file is not a supported document type."}` |
 | **`422`** | Unprocessable Entity | Missing `text`, empty/whitespace text, unsupported `language` parameter, or blank file. | `{"detail": "Unsupported response language. Allowed values: pl, en, uk."}` |
 | **`429`** | Too Many Requests | Rate limit exceeded (> 10 requests per minute per client IP). Includes `Retry-After: 60` header. | `{"detail": "Rate limit exceeded. Maximum 10 requests per minute allowed. Try again later."}` |
-| **`502`** | Bad Gateway | AI service (Gemini) timeout, network error after 3 retries, or unreadable response. | `{"detail": "The AI service did not respond. Please try again later."}` |
+| **`502`** | Bad Gateway | AI service (Gemini) error after configured retries (`GEMINI_MAX_RETRIES`, default 2) or unreadable response. | `{"detail": "Usługa chwilowo nie odpowiada. Spróbuj ponownie za chwilę."}` |
+| **`504`** | Gateway Timeout | AI service (Gemini) did not respond within the configured timeout (`GEMINI_TIMEOUT_SECONDS`, default 30 s) after configured retries. | `{"detail": "Odpowiedź trwa zbyt długo. Spróbuj ponownie za chwilę."}` |
 
 ---
 
