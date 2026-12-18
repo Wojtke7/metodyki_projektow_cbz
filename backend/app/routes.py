@@ -11,13 +11,21 @@ POST /ask/file     – extracts and answers questions about uploaded PDF, DOCX, 
 """
 
 import json
-from typing import Literal
+import logging
+from typing import Literal, NoReturn
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile, status
 from pydantic import TypeAdapter, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from app.ai_service import answer_question, check_ai_connection, explain_letter
+from app.ai_service import (
+    AI_UNAVAILABLE_USER_MESSAGE,
+    AIServiceError,
+    AIServiceTimeoutError,
+    answer_question,
+    check_ai_connection,
+    explain_letter,
+)
 from app.config import settings
 from app.documents import (
     DocumentTooLargeError,
@@ -41,7 +49,27 @@ from app.schemas import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 _ASK_HISTORY_ADAPTER = TypeAdapter(list[AskHistoryItem])
+
+
+def _raise_ai_http_error(exc: RuntimeError, endpoint: str) -> NoReturn:
+    """Map AI service exceptions to HTTP 504 / 502 with plain-Polish user messages."""
+    if isinstance(exc, AIServiceTimeoutError):
+        raise HTTPException(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            detail=str(exc),
+        ) from exc
+    if isinstance(exc, AIServiceError):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+    logger.error("Unexpected AI runtime error on %s (%s)", endpoint, type(exc).__name__)
+    raise HTTPException(
+        status_code=status.HTTP_502_BAD_GATEWAY,
+        detail=AI_UNAVAILABLE_USER_MESSAGE,
+    ) from exc
 
 
 def _parse_ask_history(raw_history: str | None) -> list[AskHistoryItem]:
@@ -173,7 +201,10 @@ def health_ai(response: Response) -> dict[str, str]:
             "description": "Rate limit exceeded for the client IP address.",
         },
         502: {
-            "description": "The AI service did not respond or returned an unreadable answer.",
+            "description": "The AI service failed or returned an unreadable answer.",
+        },
+        504: {
+            "description": "The AI service did not respond within the configured timeout.",
         },
     },
 )
@@ -204,10 +235,7 @@ def explain(body: ExplainRequest, request: Request) -> ExplainResponse:
             detail=str(exc),
         ) from exc
     except RuntimeError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=str(exc),
-        ) from exc
+        _raise_ai_http_error(exc, "/explain")
 
 
 # ---------------------------------------------------------------------------
@@ -262,7 +290,10 @@ async def extract_document(request: Request, file: UploadFile = File(...)) -> Ex
             "description": "The letter text, question, or language is invalid or empty.",
         },
         status.HTTP_502_BAD_GATEWAY: {
-            "description": "The AI service did not respond or returned an unreadable answer.",
+            "description": "The AI service failed or returned an unreadable answer.",
+        },
+        status.HTTP_504_GATEWAY_TIMEOUT: {
+            "description": "The AI service did not respond within the configured timeout.",
         },
     },
 )
@@ -286,10 +317,7 @@ def ask(body: AskRequest) -> AskResponse:
             detail=str(exc),
         ) from exc
     except RuntimeError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=str(exc),
-        ) from exc
+        _raise_ai_http_error(exc, "/ask")
 
 
 @router.post(
@@ -312,7 +340,10 @@ def ask(body: AskRequest) -> AskResponse:
             "description": "The question is empty, history is invalid, or no readable text could be extracted.",
         },
         status.HTTP_502_BAD_GATEWAY: {
-            "description": "The AI service did not respond or returned an unreadable answer.",
+            "description": "OCR or the AI service failed or returned an unreadable answer.",
+        },
+        status.HTTP_504_GATEWAY_TIMEOUT: {
+            "description": "OCR or the AI service exceeded its processing time limit.",
         },
     },
 )
@@ -345,10 +376,7 @@ async def ask_file(
                 detail=str(exc),
             ) from exc
         except RuntimeError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=str(exc),
-            ) from exc
+            _raise_ai_http_error(exc, "/ask/file")
     finally:
         for file in files:
             await file.close()
@@ -374,7 +402,7 @@ async def ask_file(
         429: {"description": "Rate limit exceeded for the client IP address."},
         502: {"description": "OCR or the AI service failed to process the document."},
         503: {"description": "Tesseract or required language data is unavailable."},
-        504: {"description": "OCR exceeded its processing time limit."},
+        504: {"description": "OCR or the AI service exceeded its processing time limit."},
     },
 )
 async def explain_file(
@@ -407,9 +435,6 @@ async def explain_file(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=str(exc),
-        ) from exc
+        _raise_ai_http_error(exc, "/explain/file")
     finally:
         await file.close()

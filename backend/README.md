@@ -141,4 +141,6 @@ python -m pytest backend/tests/test_document_processing.py -k real_tesseract -q
 - Presidio detects and replaces supported personal identifiers locally before text is sent to Gemini. The configured recognizers cover Polish identifiers plus credit cards, IP/MAC addresses and cryptocurrency addresses. They use regex and checksum validation without loading an NLP model.
 - The `.env` file is listed in `.gitignore` and must never be committed.
 - Empty or invalid `text` returns a `422 Unprocessable Entity` with a clear error message.
-- If the AI service fails or returns an unreadable answer, the server returns `502 Bad Gateway` with a clear message.
+- If the AI service fails or returns an unreadable answer after configured retries (`GEMINI_MAX_RETRIES`), the server returns `502 Bad Gateway` with a plain-Polish message (`Spróbuj ponownie za chwilę`) and no technical details.
+- If the AI service exceeds the configured timeout (`GEMINI_TIMEOUT_SECONDS`) after retries, the server returns `504 Gateway Timeout` with a plain-Polish message (`Odpowiedź trwa zbyt długo. Spróbuj ponownie za chwilę.`).
+- Error logs record only safe metadata (operation name, attempt counters, exception type / numeric status code) — never letter text, personal data, or raw AI output.

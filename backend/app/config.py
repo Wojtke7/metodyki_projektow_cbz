@@ -1,5 +1,6 @@
 """Application configuration loaded from environment variables / .env file."""
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,8 +14,10 @@ class Settings(BaseSettings):
 
     gemini_api_key: str
     gemini_model: str = "gemini-3.5-flash-lite"
-    gemini_timeout_seconds: float = 30.0
-    gemini_max_retries: int = 3
+    gemini_timeout_seconds: float = Field(default=30.0, gt=0)
+    gemini_health_timeout_seconds: float = Field(default=5.0, gt=0)
+    gemini_max_retries: int = Field(default=2, ge=0)
+    gemini_retry_backoff_seconds: float = Field(default=0.5, ge=0)
     rate_limit_per_minute: int = 10
     max_text_length: int = 50_000
     qa_history_max_messages: int = 10
