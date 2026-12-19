@@ -1,5 +1,6 @@
 import type {
   DocumentExplanation,
+  DocumentMaskedData,
   DocumentQuestionAnswer,
 } from "@/api/explain";
 
@@ -148,4 +149,90 @@ export function normalizeQuestionAnswer(
       .map((item) => item.trim())
       .filter(Boolean),
   };
+}
+
+export type NormalizedMaskedData = {
+  hidden: true;
+  entities: string[];
+  placeholders: string[];
+  count: number;
+  redactedText: string | null;
+};
+
+export function extractMaskedDataInfo(
+  maskedData: DocumentMaskedData | null | undefined,
+): NormalizedMaskedData | null {
+  if (!maskedData || maskedData.hidden !== true) return null;
+
+  const entities = Array.from(
+    new Set(
+      (maskedData.entities ?? []).map((item) => item.trim()).filter(Boolean),
+    ),
+  );
+  const placeholders = Array.from(
+    new Set(
+      (maskedData.placeholders ?? [])
+        .map((item) => item.trim())
+        .filter(Boolean),
+    ),
+  );
+  const count =
+    typeof maskedData.count === "number" && Number.isFinite(maskedData.count)
+      ? Math.max(0, Math.floor(maskedData.count))
+      : 0;
+
+  if (count === 0 && entities.length === 0 && placeholders.length === 0) {
+    return null;
+  }
+
+  const redactedText =
+    typeof maskedData.redacted_text === "string" &&
+    maskedData.redacted_text.trim().length > 0
+      ? maskedData.redacted_text
+      : null;
+
+  return {
+    hidden: true,
+    entities,
+    placeholders,
+    count: count > 0 ? count : Math.max(entities.length, placeholders.length),
+    redactedText,
+  };
+}
+
+export type RedactedTextSegment = {
+  text: string;
+  isPlaceholder: boolean;
+};
+
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function splitTextByPlaceholders(
+  text: string,
+  placeholders: string[],
+): RedactedTextSegment[] {
+  if (!text) return [];
+  const uniquePlaceholders = Array.from(
+    new Set(placeholders.map((item) => item.trim()).filter(Boolean)),
+  ).sort((a, b) => b.length - a.length);
+
+  if (uniquePlaceholders.length === 0) {
+    return [{ text, isPlaceholder: false }];
+  }
+
+  const pattern = new RegExp(
+    `(${uniquePlaceholders.map(escapeRegExp).join("|")})`,
+    "g",
+  );
+  const placeholderSet = new Set(uniquePlaceholders);
+
+  return text
+    .split(pattern)
+    .filter((part) => part.length > 0)
+    .map((part) => ({
+      text: part,
+      isPlaceholder: placeholderSet.has(part),
+    }));
 }

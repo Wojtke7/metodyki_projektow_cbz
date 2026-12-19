@@ -16,8 +16,14 @@ import google.genai.types as types
 from pydantic import BaseModel, field_validator
 
 from app.config import settings
-from app.pii import redact_pii
-from app.schemas import AskHistoryItem, AskResponse, ExplainResponse, coerce_string_list
+from app.pii import redact_pii, redact_pii_with_details
+from app.schemas import (
+    AskHistoryItem,
+    AskResponse,
+    ExplainResponse,
+    MaskedDataInfo,
+    coerce_string_list,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -305,7 +311,8 @@ def explain_letter(text: str, language: str | None = None) -> ExplainResponse:
     if not text or not text.strip():
         raise ValueError("Letter text must not be empty.")
 
-    text = redact_pii(text)
+    redaction = redact_pii_with_details(text)
+    redacted_text = redaction.text
     timeout_ms = int(getattr(settings, "gemini_timeout_seconds", 30.0) * 1000)
     http_opts = types.HttpOptions(timeout=timeout_ms) if hasattr(types, "HttpOptions") else None
     client_kwargs = {"api_key": settings.gemini_api_key}
@@ -323,7 +330,7 @@ def explain_letter(text: str, language: str | None = None) -> ExplainResponse:
         try:
             response = client.models.generate_content(
                 model=settings.gemini_model,
-                contents=text,
+                contents=redacted_text,
                 config=types.GenerateContentConfig(
                     system_instruction=system_instruction,
                     response_mime_type="application/json",
@@ -362,6 +369,13 @@ def explain_letter(text: str, language: str | None = None) -> ExplainResponse:
         deadlines=data.deadlines,
         amount=data.amount,
         disclaimer=data.disclaimer,
+        masked_data=MaskedDataInfo(
+            hidden=redaction.hidden,
+            entities=redaction.masked_entities,
+            placeholders=redaction.placeholders,
+            count=redaction.masked_count,
+            redacted_text=redacted_text if redaction.hidden else None,
+        ),
     )
 
 
