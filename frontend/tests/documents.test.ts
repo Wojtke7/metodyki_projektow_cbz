@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   explainBackendErrorKey,
+  getDocumentPreviewKind,
   MAX_DOCUMENT_SIZE_MB,
   MAX_PASTED_TEXT_LENGTH,
   removeDocumentAt,
@@ -240,5 +241,21 @@ describe("document removal", () => {
     } finally {
       await i18n.changeLanguage("pl");
     }
+  });
+});
+
+describe("document preview type detection", () => {
+  test("detects pdf, image, text, docx, and unknown files", () => {
+    expect(getDocumentPreviewKind(new File(["x"], "pismo.pdf"))).toBe("pdf");
+    expect(getDocumentPreviewKind(new File(["x"], "SKAN.PNG"))).toBe("image");
+    expect(getDocumentPreviewKind(new File(["x"], "foto.jpeg"))).toBe("image");
+    expect(getDocumentPreviewKind(new File(["x"], "list.txt"))).toBe("text");
+    expect(getDocumentPreviewKind(new File(["x"], "umowa.DOCX"))).toBe("docx");
+    expect(
+      getDocumentPreviewKind(new File(["x"], "bez-rozszerzenia", { type: "text/plain" })),
+    ).toBe("text");
+    expect(getDocumentPreviewKind(new File(["x"], "archiwum.zip"))).toBe(
+      "unknown",
+    );
   });
 });

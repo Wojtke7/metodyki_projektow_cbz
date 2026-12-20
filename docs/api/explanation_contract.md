@@ -48,6 +48,7 @@ Content-Type: **`application/json`**
 | `amount` | `string` | Total amount with currency (e.g. `"1 308,00 zł"`). If none: `"Brak kwoty w piśmie"`. | `""` |
 | `source_passages` | `string[]` | Verbatim text snippets from the original document supporting the explanation. | `[]` |
 | `disclaimer` | `string` | Standard legal informational notice. | Standard disclaimer string |
+| `masked_data` | `object` | Summary of personal identifiers masked before AI processing (`hidden`, `entities`, `placeholders`, `count`, `redacted_text`). `hidden` is `true` and `redacted_text` is populated only when personal data was actually replaced. | `{"hidden": false, "entities": [], "placeholders": [], "count": 0, "redacted_text": null}` |
 
 ### Translation Invariance Guarantee (US-32 / US-42)
 When `language` is `"en"` or `"uk"`, the explanation, checklist, and summaries are translated into plain language, but **amounts and deadlines remain invariant** (identical to the original document — no currency conversions, no alteration of dates).

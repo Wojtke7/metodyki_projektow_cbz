@@ -6,11 +6,13 @@ import {
   CalendarPlus,
   Check,
   ChevronDown,
+  Eye,
   Info,
   ListChecks,
   Loader2,
   Mic,
   MicOff,
+  ShieldCheck,
   Square,
   Volume2,
 } from "lucide-react";
@@ -20,6 +22,7 @@ import { useTranslation } from "react-i18next";
 import type { DocumentExplanation } from "@/api/explain";
 import { DocumentAttachmentPreview } from "@/components/DocumentAttachmentPreview";
 import { DocumentCard } from "@/components/DocumentCard";
+import type { DocumentPreviewTab } from "@/components/DocumentPreviewDialog";
 import { StepByStepDialog } from "@/components/StepByStepDialog";
 import { Button } from "@/components/ui/button";
 import { askErrorMessage, useAskDocuments } from "@/hooks/useExplainDocuments";
@@ -32,8 +35,10 @@ import {
 import {
   extractActionSteps,
   extractKeyFacts,
+  extractMaskedDataInfo,
   normalizeConsequences,
   normalizeQuestionAnswer,
+  type NormalizedMaskedData,
 } from "@/lib/explanation";
 import {
   styleAnswerAsHomie,
@@ -91,9 +96,11 @@ function getSpeechRecognitionConstructor():
 export function DocumentExplainedState({
   documents,
   explanations,
+  onPreviewDocument,
 }: {
   documents: File[];
   explanations: DocumentExplanation[];
+  onPreviewDocument?: (index: number, tab?: DocumentPreviewTab) => void;
 }) {
   const { i18n, t } = useTranslation();
   const settings = useSettings();
@@ -287,6 +294,9 @@ export function DocumentExplainedState({
                 : rawExplanation;
               const { deadlines, amount, summary } =
                 extractKeyFacts(explanation);
+              const maskedData = extractMaskedDataInfo(
+                rawExplanation.masked_data,
+              );
               const actions = extractActionSteps(explanation.action_checklist);
               const missingLabel = t("explain.missingInLetter");
               const explanationText = explanation.explanation.trim();
@@ -323,41 +333,71 @@ export function DocumentExplainedState({
                       number={index + 1}
                       variant="sheet"
                       compact
+                      onPreview={
+                        onPreviewDocument
+                          ? () => onPreviewDocument(index, "original")
+                          : undefined
+                      }
                     />
                   </div>
                   <div className="hidden w-[100px] lg:block lg:@[500px]:w-[122px]">
-                    <DocumentAttachmentPreview file={file} number={index + 1} />
+                    <DocumentAttachmentPreview
+                      file={file}
+                      number={index + 1}
+                      onPreview={
+                        onPreviewDocument
+                          ? () => onPreviewDocument(index, "original")
+                          : undefined
+                      }
+                    />
                   </div>
                   <div className="contents lg:block lg:min-w-0">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <h3 className="min-w-0 flex-1 text-[1.05rem] leading-snug wrap-anywhere @[500px]:text-[1.15rem]">
                         {file.name}
                       </h3>
-                      {showReadAloud && (
-                        <Button
-                          type="button"
-                          variant={isDocSpeaking ? "default" : "outline"}
-                          size="sm"
-                          aria-pressed={isDocSpeaking}
-                          onClick={handleToggleDocSpeech}
-                          className="min-h-10 shrink-0 gap-2 rounded-xl px-3.5 text-[0.82rem] font-bold"
-                        >
-                          {isDocSpeaking ? (
-                            <>
-                              <Square
-                                aria-hidden="true"
-                                className="size-3.5 fill-current"
-                              />
-                              <span>{t("explain.stopReading")}</span>
-                            </>
-                          ) : (
-                            <>
-                              <Volume2 aria-hidden="true" className="size-4" />
-                              <span>{t("explain.readAloud")}</span>
-                            </>
-                          )}
-                        </Button>
-                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {onPreviewDocument && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            aria-label={t("document.openPreview", {
+                              name: file.name,
+                            })}
+                            onClick={() => onPreviewDocument(index, "original")}
+                            className="min-h-10 shrink-0 gap-2 rounded-xl px-3.5 text-[0.82rem] font-bold"
+                          >
+                            <Eye aria-hidden="true" className="size-4" />
+                            <span>{t("document.previewAction")}</span>
+                          </Button>
+                        )}
+                        {showReadAloud && (
+                          <Button
+                            type="button"
+                            variant={isDocSpeaking ? "default" : "outline"}
+                            size="sm"
+                            aria-pressed={isDocSpeaking}
+                            onClick={handleToggleDocSpeech}
+                            className="min-h-10 shrink-0 gap-2 rounded-xl px-3.5 text-[0.82rem] font-bold"
+                          >
+                            {isDocSpeaking ? (
+                              <>
+                                <Square
+                                  aria-hidden="true"
+                                  className="size-3.5 fill-current"
+                                />
+                                <span>{t("explain.stopReading")}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 aria-hidden="true" className="size-4" />
+                                <span>{t("explain.readAloud")}</span>
+                              </>
+                            )}
+                          </Button>
+                        )}
+                      </div>
                     </div>
                     <div className="col-span-2 lg:mt-3">
                       <h4 className="text-[0.75rem] leading-snug tracking-wide text-muted-foreground uppercase">
@@ -373,6 +413,16 @@ export function DocumentExplainedState({
                       </p>
                     </div>
                   </div>
+                  {maskedData && (
+                    <MaskedDataNotice
+                      maskedData={maskedData}
+                      onViewRedacted={
+                        maskedData.redactedText && onPreviewDocument
+                          ? () => onPreviewDocument(index, "redacted")
+                          : undefined
+                      }
+                    />
+                  )}
                   <ExplanationKeyFacts
                     deadlines={deadlines}
                     amount={amount}
@@ -630,6 +680,89 @@ export function DocumentExplainedState({
               <p>{t("explain.audioNotSaved")}</p>
             )}
           </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function MaskedDataNotice({
+  maskedData,
+  onViewRedacted,
+}: {
+  maskedData: NormalizedMaskedData;
+  onViewRedacted?: () => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <section
+      role="status"
+      aria-label={t("privacy.bannerLabel")}
+      className="col-span-2 rounded-2xl border border-primary/30 bg-accent/55 px-4 py-3.5 dark:bg-accent/40 lg:col-span-1 lg:@[360px]:col-span-2"
+    >
+      <div className="flex flex-col gap-3 @[480px]:flex-row @[480px]:items-start @[480px]:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"
+          >
+            <ShieldCheck className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h4 className="text-[0.88rem] leading-snug font-bold text-foreground">
+              {t("privacy.title")}
+            </h4>
+            <p className="mt-1 text-[0.82rem] leading-relaxed text-muted-foreground wrap-anywhere">
+              {t("privacy.description")}
+            </p>
+            {(maskedData.entities.length > 0 ||
+              maskedData.placeholders.length > 0) && (
+              <ul
+                aria-label={t("privacy.hiddenItemsLabel")}
+                className="mt-2.5 flex flex-wrap gap-1.5"
+              >
+                {maskedData.entities.length > 0
+                  ? maskedData.entities.map((entity, idx) => (
+                      <li
+                        key={entity}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-[0.75rem] leading-none font-bold text-foreground"
+                      >
+                        <span>
+                          {t(`privacy.entities.${entity}`, {
+                            defaultValue: entity,
+                          })}
+                        </span>
+                        {maskedData.placeholders[idx] && (
+                          <code className="font-mono text-primary">
+                            {maskedData.placeholders[idx]}
+                          </code>
+                        )}
+                      </li>
+                    ))
+                  : maskedData.placeholders.map((placeholder) => (
+                      <li
+                        key={placeholder}
+                        className="inline-flex items-center rounded-lg border border-border bg-card px-2.5 py-1 font-mono text-[0.75rem] leading-none font-bold text-primary"
+                      >
+                        {placeholder}
+                      </li>
+                    ))}
+              </ul>
+            )}
+          </div>
+        </div>
+        {onViewRedacted && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onViewRedacted}
+            className="min-h-10 w-full shrink-0 gap-2 rounded-xl px-3.5 text-[0.8rem] font-bold whitespace-normal @[480px]:w-auto"
+          >
+            <Eye aria-hidden="true" className="size-4 shrink-0" />
+            <span>{t("privacy.viewRedacted")}</span>
+          </Button>
         )}
       </div>
     </section>

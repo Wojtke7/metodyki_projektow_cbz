@@ -8,6 +8,10 @@ import {
 } from "@/components/DocumentAttachmentsState";
 import { DocumentDrawer } from "@/components/DocumentDrawer";
 import {
+  DocumentPreviewDialog,
+  type DocumentPreviewTab,
+} from "@/components/DocumentPreviewDialog";
+import {
   DocumentUploadState,
   type DocumentInputMode,
 } from "@/components/DocumentUploadState";
@@ -27,6 +31,7 @@ import {
   validateDocuments,
   type DocumentUploadError,
 } from "@/lib/documents";
+import { extractMaskedDataInfo } from "@/lib/explanation";
 import { stopSpeaking } from "@/lib/speech";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +44,10 @@ export function Main() {
   const [pastedText, setPastedText] = useState("");
   const [pasteError, setPasteError] = useState("");
   const [documentsOpen, setDocumentsOpen] = useState(false);
+  const [previewState, setPreviewState] = useState<{
+    index: number;
+    tab: DocumentPreviewTab;
+  } | null>(null);
   const [uploadErrors, setUploadErrors] = useState<DocumentUploadError[]>([]);
   const explainDocuments = useExplainDocuments();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -88,6 +97,7 @@ export function Main() {
     setPastedText("");
     setUploadErrors([]);
     setExplanationsByLang({});
+    setPreviewState(null);
     setDocuments([pastedFile]);
     explainDocuments.reset();
     handleExplain(currentLanguage, [pastedFile]);
@@ -103,6 +113,14 @@ export function Main() {
     Object.keys(explanationsByLang).length > 0 || explainDocuments.isSuccess;
 
   const closeDocuments = useCallback(() => setDocumentsOpen(false), []);
+  const openDocumentPreview = useCallback(
+    (index: number, tab: DocumentPreviewTab = "original") => {
+      setDocumentsOpen(false);
+      setPreviewState({ index, tab });
+    },
+    [],
+  );
+  const closeDocumentPreview = useCallback(() => setPreviewState(null), []);
   const explanationStatus: DocumentExplanationStatus =
     explainDocuments.isPending
       ? "loading"
@@ -158,6 +176,7 @@ export function Main() {
       stopSpeaking();
       explainDocuments.reset();
       setExplanationsByLang({});
+      setPreviewState(null);
       setPasteError("");
       setInputMode("upload");
       setDocuments((previous) => [...previous, ...accepted]);
@@ -174,6 +193,7 @@ export function Main() {
     stopSpeaking();
     explainDocuments.reset();
     setExplanationsByLang({});
+    setPreviewState(null);
     setUploadErrors([]);
     setDocuments(next);
     setPastedText("");
@@ -203,7 +223,7 @@ export function Main() {
         }}
       />
       <div
-        inert={documentsOpen || undefined}
+        inert={documentsOpen || previewState !== null || undefined}
         className={cn(
           "flex min-h-dvh flex-col gap-3 lg:h-dvh lg:min-h-0 lg:flex-row lg:gap-6 lg:overflow-hidden lg:py-6 lg:pl-3",
           isReadingState && "h-dvh min-h-0 overflow-hidden",
@@ -271,6 +291,7 @@ export function Main() {
                   <DocumentAttachmentsState
                     documents={documents}
                     onAddDocuments={() => fileInputRef.current?.click()}
+                    onPreviewDocument={openDocumentPreview}
                     onRemoveDocument={removeDocument}
                     errors={visibleErrors}
                     explanations={activeExplanations}
@@ -312,8 +333,22 @@ export function Main() {
         errors={visibleErrors}
         onClose={closeDocuments}
         onAddDocuments={() => fileInputRef.current?.click()}
+        onPreviewDocument={(index) => openDocumentPreview(index, "original")}
         onRemoveDocument={removeDocument}
         removeDisabled={explainDocuments.isPending}
+      />
+      <DocumentPreviewDialog
+        open={previewState !== null}
+        file={previewState !== null ? (documents[previewState.index] ?? null) : null}
+        maskedData={
+          previewState !== null
+            ? extractMaskedDataInfo(
+                activeExplanations[previewState.index]?.masked_data,
+              )
+            : null
+        }
+        initialTab={previewState?.tab ?? "original"}
+        onClose={closeDocumentPreview}
       />
     </>
   );
