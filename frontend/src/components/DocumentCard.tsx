@@ -1,7 +1,7 @@
-import { FileText, Trash2 } from "lucide-react";
+import { Eye, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { PdfThumbnail } from "@/components/PdfThumbnail";
+import { DocumentThumbnail } from "@/components/DocumentThumbnail";
 import { cn } from "@/lib/utils";
 
 type DocumentCardProps = {
@@ -9,6 +9,7 @@ type DocumentCardProps = {
   number: number;
   variant?: "grid" | "sheet";
   compact?: boolean;
+  onPreview?: () => void;
   onRemove?: () => void;
   removeDisabled?: boolean;
 };
@@ -18,6 +19,7 @@ export function DocumentCard({
   number,
   variant = "grid",
   compact = false,
+  onPreview,
   onRemove,
   removeDisabled = false,
 }: DocumentCardProps) {
@@ -32,39 +34,60 @@ export function DocumentCard({
     maximumFractionDigits: 1,
   }).format(file.size / (file.size < 1024 * 1024 ? 1024 : 1024 * 1024));
 
+  const paperContent = (
+    <div
+      className={cn(
+        "document-paper relative aspect-[210/297] w-full overflow-hidden",
+        compact ? "rounded-[8px]" : "rounded-xl",
+      )}
+    >
+      <DocumentThumbnail file={file} compact={compact} />
+      {onPreview && !compact && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center gap-1.5 bg-gradient-to-t from-black/70 via-black/40 to-transparent px-2.5 pt-6 pb-2 text-[11px] font-bold text-white opacity-95 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100"
+        >
+          <Eye className="size-3.5 shrink-0" />
+          <span className="truncate">{t("document.previewAction")}</span>
+        </span>
+      )}
+      <span
+        className={cn(
+          "absolute right-1.5 bottom-1.5 z-10 flex items-center justify-center rounded-full bg-primary font-bold text-primary-foreground",
+          compact ? "size-4 text-[9px]" : "size-6 text-[13px]",
+        )}
+      >
+        {number}
+      </span>
+    </div>
+  );
+
   return (
     <article
-      aria-hidden={compact || undefined}
+      aria-hidden={compact && !onPreview ? true : undefined}
       aria-label={
-        compact ? undefined : t("document.label", { number, name: file.name })
+        compact && !onPreview
+          ? undefined
+          : t("document.label", { number, name: file.name })
       }
       className="min-w-0"
     >
       <div className="relative">
-        <div
-          aria-hidden="true"
-          className={cn(
-            "document-paper relative aspect-[210/297] w-full overflow-hidden",
-            compact ? "rounded-[8px]" : "rounded-xl",
-          )}
-        >
-          <FileText
-            aria-hidden="true"
+        {onPreview ? (
+          <button
+            type="button"
+            onClick={onPreview}
+            aria-label={t("document.openPreview", { name: file.name })}
             className={cn(
-              "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-muted-foreground",
-              compact ? "size-5" : "size-8",
-            )}
-          />
-          {extension === "PDF" && <PdfThumbnail file={file} />}
-          <span
-            className={cn(
-              "absolute right-1.5 bottom-1.5 z-10 flex items-center justify-center rounded-full bg-primary font-bold text-primary-foreground",
-              compact ? "size-4 text-[9px]" : "size-6 text-[13px]",
+              "group block w-full cursor-pointer text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              compact ? "rounded-[8px]" : "rounded-xl",
             )}
           >
-            {number}
-          </span>
-        </div>
+            {paperContent}
+          </button>
+        ) : (
+          <div aria-hidden="true">{paperContent}</div>
+        )}
         {!compact && onRemove && (
           <button
             type="button"
@@ -73,7 +96,7 @@ export function DocumentCard({
             title={t("document.remove", { name: file.name })}
             onClick={onRemove}
             className={cn(
-              "ui-button button-raised absolute top-2 right-2 z-10 flex cursor-pointer items-center justify-center rounded-full border text-muted-foreground outline-none hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50",
+              "ui-button button-raised absolute top-2 right-2 z-20 flex cursor-pointer items-center justify-center rounded-full border text-muted-foreground outline-none hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50",
               variant === "sheet" ? "size-9" : "size-8",
             )}
           >
