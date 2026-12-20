@@ -121,18 +121,26 @@ The OCR endpoints accept TXT, DOCX, PDF, JPG, JPEG, and PNG files up to 10 MB. P
 
 ## Running tests
 
-Tests use mocks — no real Gemini API calls are made in CI or locally.
+Tests replace the Gemini client with mocks or recorded responses — no real `GEMINI_API_KEY`, real AI calls, or real personal data are used in CI or locally.
 
 ```bash
 # From the backend/ directory:
-pip install pytest httpx
-pytest tests/
+pip install -r requirements.txt pytest httpx
+
+# Run backend integration tests (real endpoints, test config, recorded AI responses, fake sample letters):
+python -m pytest tests/integration/ -v
+
+# Run backend unit tests only:
+python -m pytest tests/ --ignore=tests/test_prompts.py --ignore=tests/integration
+
+# Run all backend tests (unit + integration):
+python -m pytest tests/ --ignore=tests/test_prompts.py
 ```
 
-After installing Tesseract 5 with `pol` and `osd`, run the real sample smoke test:
+After installing Tesseract 5 with `pol` and `osd`, run the real sample OCR smoke test:
 
-```powershell
-python -m pytest backend/tests/test_document_processing.py -k real_tesseract -q
+```bash
+python -m pytest tests/test_documents_ocr.py -k real_tesseract -q
 ```
 
 ## Security notes
