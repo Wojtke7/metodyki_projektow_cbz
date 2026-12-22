@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import {
   useBeatPlayerState,
   useSettings,
-  useSpeakingId,
+  useSpeech,
 } from "@/hooks/useSettings";
 import {
   pauseBeat,
@@ -20,14 +20,14 @@ import { cn } from "@/lib/utils";
 export function HomieBeatPlayer() {
   const { t } = useTranslation();
   const settings = useSettings();
-  const speakingId = useSpeakingId();
+  const { playing } = useSpeech();
   const beat = useBeatPlayerState();
 
   const title = t("settings.beatPlayer.title");
 
   useEffect(() => {
-    setBeatDucked(speakingId !== null);
-  }, [speakingId]);
+    setBeatDucked(playing);
+  }, [playing]);
 
   useEffect(() => {
     if (beat.isPlaying) {
