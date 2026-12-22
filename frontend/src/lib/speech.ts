@@ -1,17 +1,31 @@
 import type { DocumentExplanation } from "@/api/explain";
 import { extractActionSteps, extractKeyFacts } from "@/lib/explanation";
+import {
+  cancelReverb,
+  getReverbState,
+  getReverbVoice,
+  supportsReverb,
+  synthesizeChunk,
+  type ReverbVoice,
+} from "@/lib/reverbSpeech";
+import { getSettings } from "@/lib/settings";
 
 const SPEECH_CHANGE_EVENT = "prostefakty:speechchange";
 
-let activeSpeechId: string | null = null;
+type SpeechState = { id: string | null; playing: boolean };
+let speech: SpeechState = { id: null, playing: false };
+let context: AudioContext | undefined;
+let source: AudioBufferSourceNode | undefined;
 let speechSessionToken = 0;
 
-function notifySpeechChange() {
+function setSpeech(id: string | null, playing = false) {
+  if (speech.id === id && speech.playing === playing) return;
+  speech = { id, playing };
   if (typeof window === "undefined") return;
   window.dispatchEvent(new Event(SPEECH_CHANGE_EVENT));
 }
 
-export function isReadAloudSupported(): boolean {
+function supportsBrowserSpeech(): boolean {
   if (typeof window === "undefined") return false;
   return (
     "speechSynthesis" in window &&
@@ -20,8 +34,23 @@ export function isReadAloudSupported(): boolean {
   );
 }
 
+function activeVoice(language: string) {
+  const voice = getReverbVoice(getSettings());
+  if (!voice || !supportsReverb(language) || getReverbState().type === "error")
+    return null;
+  return { voice, language };
+}
+
+export function isReadAloudSupported(language = "pl"): boolean {
+  return supportsBrowserSpeech() || activeVoice(language) !== null;
+}
+
+export function getSpeechState() {
+  return speech;
+}
+
 export function getSpeakingId(): string | null {
-  return activeSpeechId;
+  return speech.id;
 }
 
 export function subscribeSpeech(onChange: () => void) {
@@ -56,7 +85,8 @@ export function splitSpeechChunks(text: string, maxLength = 220): string[] {
         chunks.push(buffer);
         buffer = "";
       }
-      const words = sentence.split(" ");
+      // Keep grouped amounts such as "1 200,50 zł" together at a chunk boundary.
+      const words = sentence.split(/(?<!\d) | (?!\d|zł(?=\s|[.,]|$)|PLN\b)/u);
       let wordLine = "";
       for (const word of words) {
         const candidate = wordLine ? `${wordLine} ${word}` : word;
@@ -121,7 +151,7 @@ export function buildExplanationSpeechText(
 }
 
 function pickVoiceForLocale(locale: string): SpeechSynthesisVoice | null {
-  if (!isReadAloudSupported()) return null;
+  if (!supportsBrowserSpeech()) return null;
   const voices = window.speechSynthesis.getVoices?.() ?? [];
   if (voices.length === 0) return null;
   const langPrefix = locale.slice(0, 2).toLowerCase();
@@ -132,80 +162,140 @@ function pickVoiceForLocale(locale: string): SpeechSynthesisVoice | null {
   );
 }
 
+function closeAudio() {
+  source?.stop();
+  source = undefined;
+  void context?.close().catch(() => {});
+  context = undefined;
+  cancelReverb();
+}
+
 export function stopSpeaking() {
   speechSessionToken += 1;
-  if (isReadAloudSupported()) {
+  closeAudio();
+  if (supportsBrowserSpeech()) {
     try {
       window.speechSynthesis.cancel();
     } catch {
       // Ignore browser synthesis errors on teardown.
     }
   }
-  if (activeSpeechId !== null) {
-    activeSpeechId = null;
-    notifySpeechChange();
-  }
+  setSpeech(null);
 }
 
-export function speakText({
-  id,
-  text,
-  language,
-}: {
-  id: string;
-  text: string;
-  language?: string;
-}): boolean {
-  if (!isReadAloudSupported()) return false;
-  const chunks = splitSpeechChunks(text);
-  if (chunks.length === 0) return false;
-
-  speechSessionToken += 1;
-  const token = speechSessionToken;
-
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // Ignore cancel errors before starting fresh speech.
+function speakWithBrowser(chunks: string[], language: string, token: number) {
+  if (!supportsBrowserSpeech()) {
+    setSpeech(null);
+    return;
   }
-
   const locale = speechLocaleForLanguage(language);
   const voice = pickVoiceForLocale(locale);
-
-  activeSpeechId = id;
-  notifySpeechChange();
-
   const speakAt = (index: number) => {
     if (token !== speechSessionToken) return;
     if (index >= chunks.length) {
-      if (activeSpeechId === id) {
-        activeSpeechId = null;
-        notifySpeechChange();
-      }
+      setSpeech(null);
       return;
     }
 
     const utterance = new window.SpeechSynthesisUtterance(chunks[index]);
     utterance.lang = locale;
     if (voice) utterance.voice = voice;
+    utterance.onstart = () => {
+      if (token === speechSessionToken) setSpeech(speech.id, true);
+    };
     utterance.onend = () => speakAt(index + 1);
     utterance.onerror = () => {
-      if (token === speechSessionToken && activeSpeechId === id) {
-        activeSpeechId = null;
-        notifySpeechChange();
-      }
+      if (token === speechSessionToken) setSpeech(null);
     };
-
     try {
       window.speechSynthesis.speak(utterance);
     } catch {
-      if (token === speechSessionToken && activeSpeechId === id) {
-        activeSpeechId = null;
-        notifySpeechChange();
-      }
+      setSpeech(null);
     }
   };
-
   speakAt(0);
+}
+
+async function speakWithReverb(
+  chunks: string[],
+  language: "en" | "pl",
+  voice: ReverbVoice,
+  token: number,
+) {
+  let playing = Promise.resolve();
+  let started = 0;
+  try {
+    // Unlock Web Audio inside the click, even when weights are still loading.
+    const audio = new AudioContext();
+    context = audio;
+    await audio.resume();
+    for (const text of chunks) {
+      if (token !== speechSessionToken) return;
+      const chunk = await synthesizeChunk(text, language, voice);
+      await playing;
+      if (token !== speechSessionToken) return;
+
+      const buffer = audio.createBuffer(
+        1,
+        chunk.audio.length,
+        chunk.sampleRate,
+      );
+      buffer.getChannelData(0).set(chunk.audio);
+      const node = audio.createBufferSource();
+      node.buffer = buffer;
+      node.connect(audio.destination);
+      node.start();
+      source = node;
+      started++;
+      setSpeech(speech.id, true);
+      playing = new Promise<void>((resolve) => {
+        node.onended = () => {
+          if (token === speechSessionToken) {
+            source = undefined;
+            setSpeech(speech.id, false);
+          }
+          resolve();
+        };
+      });
+    }
+    await playing;
+    if (token !== speechSessionToken) return;
+    closeAudio();
+    setSpeech(null);
+  } catch {
+    // Finish the current sentence if synthesis of the next one failed.
+    await playing;
+    if (token !== speechSessionToken) return;
+    closeAudio();
+    speakWithBrowser(chunks.slice(started), language, token);
+  }
+}
+
+export function speakText({
+  id,
+  text,
+  language = "pl",
+}: {
+  id: string;
+  text: string;
+  language?: string;
+}): boolean {
+  const active = activeVoice(language);
+  if (!active && !supportsBrowserSpeech()) return false;
+  const chunks = splitSpeechChunks(text);
+  if (!chunks.length) return false;
+
+  stopSpeaking();
+  setSpeech(id);
+  if (active) {
+    void speakWithReverb(
+      chunks,
+      active.language,
+      active.voice,
+      speechSessionToken,
+    );
+  } else {
+    speakWithBrowser(chunks, language, speechSessionToken);
+  }
   return true;
 }

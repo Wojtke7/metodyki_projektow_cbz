@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { DocumentExplanation } from "@/api/explain";
+import { demo, type DocumentExplanation } from "@/api/explain";
 import {
   DocumentAttachmentsState,
   type DocumentExplanationStatus,
@@ -23,6 +23,7 @@ import {
   explainErrorMessage,
   useExplainDocuments,
 } from "@/hooks/useExplainDocuments";
+import { useSettings } from "@/hooks/useSettings";
 import {
   DOCUMENT_EXTENSIONS,
   MAX_DOCUMENT_SIZE_MB,
@@ -32,14 +33,34 @@ import {
   type DocumentUploadError,
 } from "@/lib/documents";
 import { extractMaskedDataInfo } from "@/lib/explanation";
+import {
+  getReverbVoice,
+  prepareReverb,
+  releaseReverb,
+  supportsReverb,
+} from "@/lib/reverbSpeech";
 import { stopSpeaking } from "@/lib/speech";
 import { cn } from "@/lib/utils";
 
 export function Main() {
   const { i18n, t } = useTranslation();
   const currentLanguage = i18n.resolvedLanguage ?? "pl";
+  const settings = useSettings();
+  const voice = getReverbVoice(settings);
+
+  useEffect(() => {
+    if (voice && supportsReverb(currentLanguage)) {
+      prepareReverb();
+    } else {
+      releaseReverb();
+    }
+    return stopSpeaking;
+  }, [voice, currentLanguage]);
+
   const [activeSection, setActiveSection] = useState<MainSection>("documents");
-  const [documents, setDocuments] = useState<File[]>([]);
+  const [documents, setDocuments] = useState<File[]>(() =>
+    demo ? [demo.notice] : [],
+  );
   const [inputMode, setInputMode] = useState<DocumentInputMode>("upload");
   const [pastedText, setPastedText] = useState("");
   const [pasteError, setPasteError] = useState("");
@@ -137,7 +158,6 @@ export function Main() {
   useEffect(() => {
     if (previousLanguageRef.current !== currentLanguage) {
       previousLanguageRef.current = currentLanguage;
-      stopSpeaking();
       if (
         hasExplanations &&
         documents.length > 0 &&
@@ -253,6 +273,11 @@ export function Main() {
               isReadingState && "pb-0",
             )}
           >
+            {demo && (
+              <p className="shrink-0 rounded-xl bg-secondary px-4 py-2 text-center text-sm text-secondary-foreground">
+                {t("demoNotice")}
+              </p>
+            )}
             <section
               id="main-content"
               aria-labelledby={

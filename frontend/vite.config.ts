@@ -11,6 +11,19 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg"],
+      workbox: {
+        globIgnores: ["**/reverb.worker-*.js"],
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/reverb\.worker-[\w-]+\.js$/,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "reverb-worker",
+              expiration: { maxEntries: 2 },
+            },
+          },
+        ],
+      },
       manifest: {
         name: "Proste Fakty",
         short_name: "Proste Fakty",

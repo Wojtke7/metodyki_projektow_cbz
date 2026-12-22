@@ -25,6 +25,13 @@ import {
   type AppMode,
   type TextSize,
 } from "@/lib/settings";
+import {
+  getReverbState,
+  getReverbVoice,
+  prepareReverb,
+  subscribeReverb,
+  supportsReverb,
+} from "@/lib/reverbSpeech";
 import { isReadAloudSupported, stopSpeaking } from "@/lib/speech";
 import { getTheme, setTheme, subscribeTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -159,10 +166,16 @@ export function SettingsSection() {
   const settings = useSettings();
   const theme = useSyncExternalStore(subscribeTheme, getTheme, () => "light");
   const currentLanguage = resolveCurrentLanguage(i18n.resolvedLanguage);
-  const speechSupported = isReadAloudSupported();
+  const reverb = useSyncExternalStore(subscribeReverb, getReverbState);
+  const speechSupported = isReadAloudSupported(currentLanguage);
+  const voice = currentLanguage === "uk" ? null : getReverbVoice(settings);
+  const name = voice && t(`voice.${voice}`);
 
   const handleSelectMode = (mode: AppMode) => {
     const next = selectMode(mode);
+    if (getReverbVoice(next) && supportsReverb(currentLanguage)) {
+      prepareReverb();
+    }
     if (!next.readAloud) {
       stopSpeaking();
     }
@@ -273,6 +286,36 @@ export function SettingsSection() {
                     <p className="text-[0.82rem] leading-relaxed text-muted-foreground">
                       {t(card.subtitleKey)}
                     </p>
+                    {card.id === voice && (
+                      <span
+                        role="status"
+                        className="text-[0.8rem] font-bold text-card-foreground"
+                      >
+                        {!supportsReverb(currentLanguage) ||
+                        reverb.type === "error" ? (
+                          t("voice.unavailable", { name })
+                        ) : reverb.type === "loading" ? (
+                          <>
+                            {t("voice.loading", { name, percent: reverb.percent })}
+                            <progress
+                              aria-label={t("voice.preparing", { name })}
+                              className="mt-1 block h-1.5 w-full accent-primary"
+                              value={reverb.percent}
+                              max={100}
+                            />
+                            {reverb.bytes > 0 && (
+                              <span className="font-normal text-muted-foreground">
+                                {t("voice.downloaded", {
+                                  mb: Math.round(reverb.bytes / 1e6),
+                                })}
+                              </span>
+                            )}
+                          </>
+                        ) : reverb.type === "ready" ? (
+                          t("voice.ready", { name })
+                        ) : null}
+                      </span>
+                    )}
                     <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
                       {card.tagKeys.map((tagKey) => (
                         <span
@@ -294,6 +337,28 @@ export function SettingsSection() {
             })}
           </div>
         </section>
+
+        {voice && (
+          <p className="text-xs text-muted-foreground">
+            <a
+              className="underline"
+              href="https://huggingface.co/software-mansion/Reverb-TTS"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Reverb-TTS · Software Mansion AI Labs
+            </a>
+            {" · "}
+            <a
+              className="underline"
+              href="https://creativecommons.org/licenses/by-nc/4.0/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              CC BY-NC 4.0
+            </a>
+          </p>
+        )}
 
         {/* Individual customizable features */}
         <section
