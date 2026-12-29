@@ -49,6 +49,7 @@ Content-Type: **`application/json`**
 | `source_passages` | `string[]` | Verbatim text snippets from the original document supporting the explanation. | `[]` |
 | `disclaimer` | `string` | Standard legal informational notice. | Standard disclaimer string |
 | `masked_data` | `object` | Summary of personal identifiers masked before AI processing (`hidden`, `entities`, `placeholders`, `count`, `redacted_text`). `hidden` is `true` and `redacted_text` is populated only when personal data was actually replaced. | `{"hidden": false, "entities": [], "placeholders": [], "count": 0, "redacted_text": null}` |
+| `urgency` | `object` | Deterministic urgency assessment (`level`: `"high" \| "medium" \| "low" \| "unknown"`, one-sentence `reason`, and `deadline`: `string \| null` it is based on). Calculated in backend code from deadlines and consequences (US-81). | `{"level": "unknown", "reason": "...", "deadline": null}` |
 
 ### Translation Invariance Guarantee (US-32 / US-42)
 When `language` is `"en"` or `"uk"`, the explanation, checklist, and summaries are translated into plain language, but **amounts and deadlines remain invariant** (identical to the original document — no currency conversions, no alteration of dates).
@@ -98,7 +99,12 @@ All error responses return a JSON object with a `detail` message:
     "Łączna kwota do zapłaty wynosi: 1 308,00 zł",
     "Wskazaną kwotę należy uiścić w terminie 7 dni od dnia doręczenia niniejszego upomnienia"
   ],
-  "disclaimer": "To wyjaśnienie ma charakter pomocniczy i nie jest poradą prawną. W razie wątpliwości skontaktuj się z nadawcą pisma."
+  "disclaimer": "To wyjaśnienie ma charakter pomocniczy i nie jest poradą prawną. W razie wątpliwości skontaktuj się z nadawcą pisma.",
+  "urgency": {
+    "level": "high",
+    "reason": "Termin jest krótki (7 dni od dnia odebrania upomnienia), a pismo wspomina o egzekucji lub działaniach przymusowych.",
+    "deadline": "7 dni od dnia odebrania upomnienia"
+  }
 }
 ```
 

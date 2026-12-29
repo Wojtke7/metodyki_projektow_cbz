@@ -24,6 +24,7 @@ from app.schemas import (
     MaskedDataInfo,
     coerce_string_list,
 )
+from app.urgency import determine_urgency
 
 logger = logging.getLogger(__name__)
 
@@ -358,6 +359,13 @@ def explain_letter(text: str, language: str | None = None) -> ExplainResponse:
         logger.error("Could not parse Gemini response (JSON validation failed)")
         raise RuntimeError("The AI service returned an unreadable response.") from exc
 
+    urgency = determine_urgency(
+        deadlines=data.deadlines,
+        consequences=data.consequences,
+        letter_text=redacted_text,
+        language=language,
+    )
+
     return ExplainResponse(
         document_type=data.document_type,
         summary=data.summary,
@@ -376,6 +384,7 @@ def explain_letter(text: str, language: str | None = None) -> ExplainResponse:
             count=redaction.masked_count,
             redacted_text=redacted_text if redaction.hidden else None,
         ),
+        urgency=urgency,
     )
 
 

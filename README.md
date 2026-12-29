@@ -147,6 +147,27 @@ Workflows: [`security.yml`](.github/workflows/security.yml) and the "Scan the im
 
 Run locally: `docker compose build && scripts/scan-image.sh ghcr.io/wojtke7/prostefakty-backend:latest`.
 
+## Letter urgency rules
+
+`POST /explain` and `POST /explain/file` return an `urgency` object calculated deterministically in backend code ([`backend/app/urgency.py`](backend/app/urgency.py)) from the facts found in the letter (`deadlines`, `consequences`, and letter text) — not from AI opinion alone:
+
+```json
+"urgency": {
+  "level": "high",
+  "reason": "Termin jest krótki (7 dni od dnia doręczenia), a pismo wspomina o egzekucji lub działaniach przymusowych.",
+  "deadline": "7 dni od dnia doręczenia"
+}
+```
+
+| Level | Rule (evaluated in order) |
+| :--- | :--- |
+| **`unknown`** | The letter gives **no actionable deadline** (empty or `"Brak terminu w piśmie"` / equivalent). Nothing is guessed (`deadline` is `null`). Also returned if a deadline phrase contains no parseable date or day count and there is no enforcement or fine. |
+| **`high`** | The deadline has **already passed** (`< 0` days), is **within 7 days** (`0–7` days, including relative deadlines like `"7 dni od doręczenia"` or `"niezwłocznie"`), **or** the letter / consequences mention **enforcement** (e.g. egzekucja, komornik, zajęcie konta/wynagrodzenia, postępowanie sądowe, windykacja) or a **fine** (e.g. grzywna, mandat, kara pieniężna). |
+| **`medium`** | The earliest deadline is **8–30 days** away (calendar date or relative duration such as `"14 dni od otrzymania"`) and no enforcement or fine is present. |
+| **`low`** | The earliest deadline is **more than 30 days** away and no enforcement or fine is present. |
+
+When a letter contains multiple deadlines, the backend bases `urgency` on the earliest (most urgent) parseable deadline. The `reason` is always a single plain-language sentence in the requested response language (`pl`, `en`, or `uk`).
+
 ## Privacy and safety principles
 
 - Process document originals and images temporarily; do not retain them as a permanent document archive.

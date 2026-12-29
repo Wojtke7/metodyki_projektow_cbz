@@ -307,6 +307,7 @@ if pytest is not None:
             "amount",
             "disclaimer",
             "masked_data",
+            "urgency",
         }
         assert response.json()["masked_data"] == {
             "hidden": False,

@@ -15,6 +15,7 @@ backend/
 │   ├── routes.py      # GET /health, explain, and ask endpoints
 │   ├── schemas.py     # Pydantic request / response models
 │   ├── ai_service.py  # Gemini API client and PII masking entry point
+│   ├── urgency.py     # Deterministic letter urgency rules (US-81)
 │   ├── pii.py         # Local Presidio detection and anonymization
 │   └── config.py      # Settings read from environment variables / .env
 └── requirements.txt
@@ -79,9 +80,26 @@ curl -X POST http://localhost:8000/ask/file \
   ],
   "deadlines": [
     "30.11.2024"
-  ]
+  ],
+  "urgency": {
+    "level": "high",
+    "reason": "Termin wskazany w piśmie (30.11.2024) już minął, dlatego sprawa jest pilna.",
+    "deadline": "30.11.2024"
+  }
 }
 ```
+
+### Letter urgency calculation (US-81)
+
+The `urgency` field (`level`, one-sentence `reason`, and `deadline`) is computed deterministically in [`app/urgency.py`](app/urgency.py) from the letter's extracted deadlines and consequences:
+
+1. **No deadline -> `unknown`** (`deadline: null`) — nothing is guessed when the letter does not give a deadline.
+2. **Overdue (`< 0` days), deadline within `7` days (`0–7` days), or enforcement / fine in the letter or consequences -> `high`**.
+3. **Deadline in `8–30` days (without enforcement or fine) -> `medium`**.
+4. **Deadline later than `30` days (without enforcement or fine) -> `low`**.
+5. **Unparseable deadline phrase without enforcement or fine -> `unknown`** (no guessing).
+
+When multiple deadlines exist, the earliest parseable deadline determines the level. Both concrete calendar dates (`DD.MM.YYYY`, `YYYY-MM-DD`, Polish/English/Ukrainian month names) and relative durations (`7 dni`, `14 dni`, weeks, months) are parsed in code.
 
 ## Setup
 
