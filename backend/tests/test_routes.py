@@ -306,6 +306,14 @@ if pytest is not None:
             "deadlines",
             "amount",
             "disclaimer",
+            "masked_data",
+        }
+        assert response.json()["masked_data"] == {
+            "hidden": False,
+            "entities": [],
+            "placeholders": [],
+            "count": 0,
+            "redacted_text": None,
         }
         assert response.json()["explanation"] == _VALID_AI_PAYLOAD["explanation"]
         call = mock_client_cls.return_value.models.generate_content.call_args
@@ -347,6 +355,68 @@ def test_explain_file_masks_labeled_invalid_pesel_before_ai(mock_client_cls):
     assert response.status_code == 200
     call = mock_client_cls.return_value.models.generate_content.call_args
     assert call.kwargs["contents"] == "PESEL: [PESEL]"
+    assert response.json()["masked_data"] == {
+        "hidden": True,
+        "entities": ["PESEL"],
+        "placeholders": ["[PESEL]"],
+        "count": 1,
+        "redacted_text": "PESEL: [PESEL]",
+    }
+
+
+@patch("app.ai_service.genai.Client")
+def test_explain_file_reports_masked_data_for_sample_letter_with_pesel_and_bank_account(
+    mock_client_cls,
+):
+    from pathlib import Path
+
+    mock_client_cls.return_value.models.generate_content.return_value = (
+        _fake_gemini_response(_VALID_AI_PAYLOAD)
+    )
+    sample_path = (
+        Path(__file__).resolve().parents[2]
+        / "samples"
+        / "01_urzad_skarbowy_upomnienie.txt"
+    )
+    sample_bytes = sample_path.read_bytes()
+
+    response = client.post(
+        "/explain/file",
+        files={"file": ("01_urzad_skarbowy_upomnienie.txt", sample_bytes, "text/plain")},
+        data={"language": "pl"},
+    )
+
+    assert response.status_code == 200
+    masked_data = response.json()["masked_data"]
+    assert masked_data["hidden"] is True
+    assert "PESEL" in masked_data["entities"]
+    assert "[PESEL]" in masked_data["placeholders"]
+    assert masked_data["count"] >= 1
+    assert masked_data["redacted_text"] is not None
+    assert "85010100000" not in masked_data["redacted_text"]
+    assert "[PESEL]" in masked_data["redacted_text"]
+    assert "PL 00 1010 0055 2222 0000 8501 0100" in masked_data["redacted_text"]
+
+
+@patch("app.ai_service.genai.Client")
+def test_explain_sets_masked_data_hidden_false_when_nothing_hidden(mock_client_cls):
+    mock_client_cls.return_value.models.generate_content.return_value = (
+        _fake_gemini_response(_VALID_AI_PAYLOAD)
+    )
+
+    response = client.post(
+        "/explain",
+        json={"text": "Informujemy o zmianie regulaminu od 1 listopada 2026 r."},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["masked_data"] == {
+        "hidden": False,
+        "entities": [],
+        "placeholders": [],
+        "count": 0,
+        "redacted_text": None,
+    }
 
 
 def test_explain_file_rejects_oversized_upload():

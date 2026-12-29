@@ -41,6 +41,32 @@ class ExplainRequest(BaseModel):
         raise ValueError("Unsupported response language. Allowed values: pl, en, uk.")
 
 
+class MaskedDataInfo(BaseModel):
+    """Summary of personal data replaced with placeholders before AI processing."""
+
+    hidden: bool = Field(
+        default=False,
+        description="True only when at least one personal identifier was replaced with a placeholder.",
+    )
+    entities: list[str] = Field(
+        default_factory=list,
+        description="Types of personal identifiers hidden (e.g. PESEL, NIP, ID_CARD, PASSPORT).",
+    )
+    placeholders: list[str] = Field(
+        default_factory=list,
+        description="Placeholders inserted into the text sent to the AI (e.g. [PESEL], [NIP]).",
+    )
+    count: int = Field(
+        default=0,
+        ge=0,
+        description="Total number of personal data occurrences replaced with placeholders.",
+    )
+    redacted_text: str | None = Field(
+        default=None,
+        description="Redacted letter text sent to the AI, populated only when personal data was hidden.",
+    )
+
+
 class ExplainResponse(BaseModel):
     """Structured explanation returned by POST /explain and POST /explain/file."""
 
@@ -82,6 +108,10 @@ class ExplainResponse(BaseModel):
     disclaimer: str = Field(
         default="To wyjaśnienie ma charakter pomocniczy i nie jest poradą prawną. W razie wątpliwości skontaktuj się z nadawcą pisma.",
         description="Informational disclaimer.",
+    )
+    masked_data: MaskedDataInfo = Field(
+        default_factory=MaskedDataInfo,
+        description="Information about personal data masked before sending the letter to the AI.",
     )
 
     @field_validator("source_passages", "action_checklist", "deadlines", mode="before")

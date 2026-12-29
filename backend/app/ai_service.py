@@ -17,8 +17,14 @@ import google.genai.types as types
 from pydantic import BaseModel, field_validator
 
 from app.config import settings
-from app.pii import redact_pii
-from app.schemas import AskHistoryItem, AskResponse, ExplainResponse, coerce_string_list
+from app.pii import redact_pii, redact_pii_with_details
+from app.schemas import (
+    AskHistoryItem,
+    AskResponse,
+    ExplainResponse,
+    MaskedDataInfo,
+    coerce_string_list,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -485,10 +491,11 @@ def explain_letter(text: str, language: str | None = None) -> ExplainResponse:
         raise ValueError("Letter text must not be empty.")
 
     system_instruction = _system_instruction_for_language(language)
-    text = redact_pii(text)
+    redaction = redact_pii_with_details(text)
+    redacted_text = redaction.text
     raw = _generate_content_with_retries(
         operation="explain",
-        contents=text,
+        contents=redacted_text,
         config=types.GenerateContentConfig(
             system_instruction=system_instruction,
             response_mime_type="application/json",
@@ -517,6 +524,13 @@ def explain_letter(text: str, language: str | None = None) -> ExplainResponse:
         deadlines=data.deadlines,
         amount=data.amount,
         disclaimer=data.disclaimer,
+        masked_data=MaskedDataInfo(
+            hidden=redaction.hidden,
+            entities=redaction.masked_entities,
+            placeholders=redaction.placeholders,
+            count=redaction.masked_count,
+            redacted_text=redacted_text if redaction.hidden else None,
+        ),
     )
 
 
