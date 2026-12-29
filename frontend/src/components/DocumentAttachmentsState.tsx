@@ -6,6 +6,7 @@ import type { DocumentExplanation } from "@/api/explain";
 import { DocumentCard } from "@/components/DocumentCard";
 import { DocumentExplainedState } from "@/components/DocumentExplainedState";
 import { DocumentExplanationReadyState } from "@/components/DocumentExplanationReadyState";
+import type { DocumentPreviewTab } from "@/components/DocumentPreviewDialog";
 import { DocumentUploadInfo } from "@/components/DocumentUploadInfo";
 import { Button } from "@/components/ui/button";
 import { useSettings } from "@/hooks/useSettings";
@@ -21,6 +22,7 @@ export type DocumentExplanationStatus = "ready" | "loading" | "explained";
 type DocumentAttachmentsStateProps = {
   documents: File[];
   onAddDocuments: () => void;
+  onPreviewDocument: (index: number, tab?: DocumentPreviewTab) => void;
   onRemoveDocument: (index: number) => void;
   errors: string[];
   explanations: DocumentExplanation[];
@@ -31,6 +33,7 @@ type DocumentAttachmentsStateProps = {
 export function DocumentAttachmentsState({
   documents,
   onAddDocuments,
+  onPreviewDocument,
   onRemoveDocument,
   errors,
   explanations,
@@ -76,6 +79,7 @@ export function DocumentAttachmentsState({
               <DocumentCard
                 file={file}
                 number={index + 1}
+                onPreview={() => onPreviewDocument(index)}
                 onRemove={() => onRemoveDocument(index)}
                 removeDisabled={explanationStatus === "loading"}
               />
@@ -124,6 +128,7 @@ export function DocumentAttachmentsState({
         <DocumentExplainedState
           documents={documents}
           explanations={explanations}
+          onPreviewDocument={onPreviewDocument}
         />
       )}
     </div>
