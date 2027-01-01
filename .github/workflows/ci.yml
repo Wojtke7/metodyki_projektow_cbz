@@ -30,12 +30,17 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-pol tesseract-ocr-osd
         working-directory: .
       - run: pip install -r requirements.txt pytest httpx
-      # The Gemini client is mocked in tests; no real key or AI call is used.
+      # The Gemini client is mocked or replaced by recorded fixtures; no real key or AI call is used.
       # backend/tests/test_prompts.py only forwards to tests/test_prompts.py in the
       # repository root and fails to import when run from backend/, so it is skipped here.
-      - run: python -m pytest tests/ --ignore=tests/test_prompts.py
+      - name: Run backend unit tests
+        run: python -m pytest tests/ --ignore=tests/test_prompts.py --ignore=tests/integration
+      # End-to-end backend integration tests (real endpoints + test config + fake/recorded AI).
+      - name: Run backend integration tests
+        run: python -m pytest tests/integration/ -v
       # Prompt and AI-output tests live in the repository root.
-      - run: python -m pytest tests/
+      - name: Run prompt and sample tests
+        run: python -m pytest tests/
         working-directory: .
 
   frontend:

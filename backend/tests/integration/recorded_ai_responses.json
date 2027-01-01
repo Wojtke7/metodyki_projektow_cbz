@@ -1,0 +1,194 @@
+{
+  "explain": {
+    "tax_office_pl": {
+      "document_type": "upomnienie",
+      "summary": "Pierwszy Urząd Skarbowy w Krakowie wzywa do zapłaty zaległego podatku PIT-37 za 2025 rok. Masz 7 dni na wpłatę 1 308,00 zł.",
+      "explanation": "Urząd Skarbowy stwierdził zaległość w podatku dochodowym PIT-37 za 2025 rok. Do należności głównej 1 250,00 zł doliczono 42,00 zł odsetek i 16,00 zł kosztów upomnienia. Wpłać łącznie 1 308,00 zł na mikrorachunek podatkowy.",
+      "payment_info": "Wpłać 1 308,00 zł na mikrorachunek podatkowy PL 00 1010 0055 2222 0000 8501 0100.",
+      "consequences": "Brak wpłaty w ciągu 7 dni spowoduje wszczęcie egzekucji administracyjnej, dodatkowe koszty oraz możliwe zajęcie konta lub wynagrodzenia.",
+      "source_passages": [
+        "Naczelnik Pierwszego Urzędu Skarbowego w Krakowie wzywa Pana do uregulowania zaległości podatkowej",
+        "Łączna kwota do zapłaty wynosi: 1 308,00 zł",
+        "Wskazaną kwotę należy uiścić w terminie 7 dni od dnia doręczenia niniejszego upomnienia"
+      ],
+      "action_checklist": [
+        "Przelej 1 308,00 zł na podany mikrorachunek podatkowy.",
+        "Zrób wpłatę w ciągu 7 dni od odebrania pisma.",
+        "Zachowaj potwierdzenie przelewu."
+      ],
+      "deadlines": [
+        "7 dni od dnia doręczenia upomnienia"
+      ],
+      "amount": "1 308,00 zł",
+      "disclaimer": "To wyjaśnienie ma charakter pomocniczy i nie jest poradą prawną. W razie wątpliwości skontaktuj się z nadawcą pisma."
+    },
+    "zus_en": {
+      "document_type": "reminder",
+      "summary": "ZUS reports an underpayment of the health insurance contribution for September 2026. You must pay 430,50 zł by 30 listopada 2026 r.",
+      "explanation": "ZUS reviewed your ZUS DRA settlement for September 2026 and found an underpayment of 430,50 zł. Transfer the amount to your individual contribution account before the deadline.",
+      "payment_info": "Pay 430,50 zł to your individual NRS account: PL 88 1010 0000 0000 9876 5432 1000.",
+      "consequences": "Late payment will add statutory interest, may block a no-arrears certificate, and can lead to enforcement proceedings.",
+      "source_passages": [
+        "Razem do zapłaty: 430,50 zł",
+        "w nieprzekraczalnym terminie do dnia 30 listopada 2026 r."
+      ],
+      "action_checklist": [
+        "Transfer 430,50 zł to your ZUS contribution account.",
+        "Complete the payment by 30 listopada 2026 r."
+      ],
+      "deadlines": [
+        "30 listopada 2026 r."
+      ],
+      "amount": "430,50 zł",
+      "disclaimer": "This explanation is for informational purposes only and is not legal advice. Contact the sender if in doubt."
+    },
+    "zus_uk": {
+      "document_type": "reminder",
+      "summary": "ZUS повідомляє про недоплату внеску на медичне страхування за вересень 2026 року. Потрібно сплатити 430,50 zł до 30 listopada 2026 r.",
+      "explanation": "ZUS перевірив декларацію ZUS DRA за вересень 2026 року та виявив недоплату 430,50 zł. Перекажіть цю суму на індивідуальний рахунок внесків до вказаного терміну.",
+      "payment_info": "Сплатіть 430,50 zł на індивідуальний рахунок NRS: PL 88 1010 0000 0000 9876 5432 1000.",
+      "consequences": "Несплата спричинить нарахування відсотків, відмову у видачі довідки про відсутність боргів та примусове стягнення.",
+      "source_passages": [
+        "Razem do zapłaty: 430,50 zł",
+        "w nieprzekraczalnym terminie do dnia 30 listopada 2026 r."
+      ],
+      "action_checklist": [
+        "Перекажіть 430,50 zł на рахунок ZUS.",
+        "Здійсніть оплату до 30 listopada 2026 r."
+      ],
+      "deadlines": [
+        "30 listopada 2026 r."
+      ],
+      "amount": "430,50 zł",
+      "disclaimer": "Це пояснення має інформаційний характер і не є юридичною консультацією."
+    },
+    "bank_info_pl": {
+      "document_type": "informacja",
+      "summary": "Fikcyjny Bank Polski S.A. informuje o zmianie regulaminu i tabeli opłat. Jeśli akceptujesz zmiany, nie musisz nic robić.",
+      "explanation": "Bank wprowadza nową autoryzację w aplikacji i zwiększa limit darmowych wypłat z bankomatów z 3 do 5 w miesiącu. Zmiany wejdą w życie automatycznie, chyba że złożysz sprzeciw lub wypowiesz umowę.",
+      "payment_info": "Brak informacji w piśmie",
+      "consequences": "Brak informacji w piśmie",
+      "source_passages": [
+        "Jeżeli akceptujesz przedstawione zmiany w regulaminie, nie musisz podejmować żadnych czynności",
+        "Zwiększenie bezpłatnego limitu wypłat gotówki ze wszystkich bankomatów w kraju z 3 do 5 operacji"
+      ],
+      "action_checklist": [
+        "Brak wymaganych działań"
+      ],
+      "deadlines": [
+        "Brak terminu w piśmie"
+      ],
+      "amount": "Brak kwoty w piśmie",
+      "disclaimer": "To wyjaśnienie ma charakter pomocniczy i nie jest poradą prawną. W razie wątpliwości skontaktuj się z nadawcą pisma."
+    },
+    "pdf_summons_pl": {
+      "document_type": "wezwanie",
+      "summary": "Kancelaria LEX-FINANSE wzywa do spłaty zaległych rat pożyczki na rzecz Finanse Centrum S.A. Masz 7 dni, najpóźniej do 30.11.2026 r., na zapłatę 4 523,62 PLN.",
+      "explanation": "Wezwanie dotyczy nieopłaconych rat kapitałowych 14, 15 i 16 oraz kosztów upomnień z umowy pożyczki. Łącznie do zapłaty jest 4 523,62 PLN. Przelew trzeba zrobić w ciągu 7 dni, najpóźniej do 30.11.2026 r.",
+      "payment_info": "Wpłać 4 523,62 PLN na rachunek PL 00 1020 0003 0000 9999 8888 7777.",
+      "consequences": "Brak zapłaty spowoduje skierowanie sprawy do sądu, dodatkowe koszty procesu i komornika oraz wpis do BIG.",
+      "source_passages": [
+        "w nieprzekraczalnym terminie 7 dni od daty doręczenia niniejszego wezwania, tj. najpóźniej do dnia 30.11.2026 r.",
+        "4 523,62 PLN"
+      ],
+      "action_checklist": [
+        "Wpłać 4 523,62 PLN na rachunek windykacyjny podany w piśmie.",
+        "Zrób przelew najpóźniej do 30.11.2026 r."
+      ],
+      "deadlines": [
+        "30.11.2026 r."
+      ],
+      "amount": "4 523,62 PLN",
+      "disclaimer": "To wyjaśnienie ma charakter pomocniczy i nie jest poradą prawną. W razie wątpliwości skontaktuj się z nadawcą pisma."
+    },
+    "docx_summons_pl": {
+      "document_type": "wezwanie",
+      "summary": "FinTech Nova Sp. z o.o. wzywa do zapłaty zaległości z umowy pożyczki UP/2025/09/4412.",
+      "explanation": "Wierzyciel wzywa do niezwłocznej spłaty zadłużenia z umowy pożyczki z 15.09.2025 r. Brak wpłaty może zakończyć się sprawą sądową, kosztami komorniczymi i wpisem do BIG.",
+      "payment_info": "Sprawdź tabelę należności i dane do przelewu w piśmie.",
+      "consequences": "Skierowanie sprawy do sądu bez ponownego wezwania, koszty procesu i komornika oraz przekazanie danych do BIG.",
+      "source_passages": [
+        "OSTATECZNE PRZEDSĄDOWE WEZWANIE DO ZAPŁATY",
+        "wzywam Pana do niezwłocznej zapłaty wymagalnego zadłużenia wynikającego z Umowy Pożyczki nr UP/2025/09/4412"
+      ],
+      "action_checklist": [
+        "Sprawdź kwotę zadłużenia w zestawieniu z umowy UP/2025/09/4412.",
+        "Opłać należność lub skontaktuj się z FinTech Nova Sp. z o.o."
+      ],
+      "deadlines": [
+        "Niezwłocznie zgodnie z wezwaniem"
+      ],
+      "amount": "Brak kwoty w piśmie",
+      "disclaimer": "To wyjaśnienie ma charakter pomocniczy i nie jest poradą prawną. W razie wątpliwości skontaktuj się z nadawcą pisma."
+    },
+    "scan_pl": {
+      "document_type": "wezwanie",
+      "summary": "Odczytany skan zawiera wezwanie do uzupełnienia podpisu w ciągu 14 dni od otrzymania pisma.",
+      "explanation": "Urząd prosi o złożenie brakującego podpisu na wniosku. Masz na to 14 dni od dnia otrzymania pisma.",
+      "payment_info": "Brak informacji w piśmie",
+      "consequences": "Brak informacji w piśmie",
+      "source_passages": [
+        "14 dni od otrzymania"
+      ],
+      "action_checklist": [
+        "Uzupełnij brakujący podpis w terminie 14 dni."
+      ],
+      "deadlines": [
+        "14 dni od otrzymania"
+      ],
+      "amount": "Brak kwoty w piśmie",
+      "disclaimer": "To wyjaśnienie ma charakter pomocniczy i nie jest poradą prawną. W razie wątpliwości skontaktuj się z nadawcą pisma."
+    }
+  },
+  "ask": {
+    "tax_amount_pl": {
+      "answer": "Łączna kwota do zapłaty to 1 308,00 zł. Masz na to 7 dni od dnia doręczenia upomnienia.",
+      "found_in_letter": true,
+      "source_passages": [
+        "Łączna kwota do zapłaty wynosi: 1 308,00 zł",
+        "Wskazaną kwotę należy uiścić w terminie 7 dni od dnia doręczenia niniejszego upomnienia"
+      ]
+    },
+    "pdf_deadline_pl": {
+      "answer": "Termin zapłaty to 7 dni od doręczenia wezwania, najpóźniej do 30.11.2026 r.",
+      "found_in_letter": true,
+      "source_passages": [
+        "w nieprzekraczalnym terminie 7 dni od daty doręczenia niniejszego wezwania, tj. najpóźniej do dnia 30.11.2026 r."
+      ]
+    },
+    "pdf_followup_pl": {
+      "answer": "Jeśli nie zapłacisz na czas, sprawa trafi do sądu bez ponownego wezwania, pojawią się koszty procesu i komornika oraz możliwy wpis do BIG.",
+      "found_in_letter": true,
+      "source_passages": [
+        "Brak uregulowania wskazanej należności w wyznaczonym terminie spowoduje skierowanie sprawy na drogę postępowania sądowego bez ponownego wezwania"
+      ]
+    },
+    "combined_files_pl": {
+      "answer": "W przesłanych pismach wskazano wezwanie na 4 523,62 PLN do 30.11.2026 r. oraz wezwanie dotyczące umowy pożyczki nr UP/2025/09/4412.",
+      "found_in_letter": true,
+      "source_passages": [
+        "4 523,62 PLN",
+        "Umowy Pożyczki nr UP/2025/09/4412"
+      ]
+    },
+    "not_in_letter_with_guidance_pl": {
+      "answer": "W tym piśmie nie ma informacji o rozłożeniu płatności na raty. Możesz zapytać nadawcę pisma, czy dopuszcza spłatę ratalną.",
+      "found_in_letter": false,
+      "source_passages": [
+        "should be cleared by ai_service"
+      ]
+    },
+    "not_in_letter_without_notice_en": {
+      "answer": "You can usually contact the sender directly to ask about installments.",
+      "found_in_letter": false,
+      "source_passages": [
+        "should be cleared by ai_service"
+      ]
+    },
+    "not_in_letter_bare_uk": {
+      "answer": "",
+      "found_in_letter": false,
+      "source_passages": []
+    }
+  }
+}

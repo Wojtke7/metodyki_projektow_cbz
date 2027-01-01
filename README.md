@@ -96,6 +96,42 @@ Open http://localhost/. Stop with `Ctrl+C`, or `docker compose down` if it runs 
 - **Build the images only:** `docker compose build`.
 - **Production:** the pipeline builds both images, pushes them to GitHub Container Registry and deploys them to the server. See [docs/deployment.md](docs/deployment.md).
 
+## Running tests
+
+All automated tests run offline with a fake/recorded AI service and fake sample letters from [`samples/`](samples/) — no real `GEMINI_API_KEY`, paid API calls, or real personal data are needed. The full test suite runs automatically on every pull request in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+### Backend integration tests
+
+The integration tests in [`backend/tests/integration/`](backend/tests/integration/) exercise the real FastAPI endpoints (`GET /health`, `GET /health/ai`, `POST /explain`, `POST /documents/extract-text`, `POST /explain/file`, `POST /ask`, `POST /ask/file`) together with document extraction, PII redaction, prompt loading, retries, and response validation using an isolated test configuration and recorded AI responses ([`recorded_ai_responses.json`](backend/tests/integration/recorded_ai_responses.json)). They cover happy paths (pasted text, TXT/PDF/DOCX/PNG uploads, multilingual responses, multi-turn Q&A) and error cases (AI timeout, AI error, unreadable/empty AI response, empty or too large input, disallowed file types, unsupported language, rate limiting).
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt pytest httpx
+
+# Run backend integration tests
+python -m pytest tests/integration/ -v
+
+# Run all backend tests (unit + integration)
+python -m pytest tests/ --ignore=tests/test_prompts.py
+```
+
+### Prompt & sample letter tests
+
+```bash
+# From the repository root (with backend/.venv activated)
+python -m pytest tests/
+```
+
+### Frontend tests
+
+```bash
+cd frontend
+bun install --frozen-lockfile
+bun test
+```
+
 ## Monitoring and logs
 
 **Health endpoints**

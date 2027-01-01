@@ -14,7 +14,7 @@ import pytest
 # Ensure the backend package is on the Python path regardless of how pytest
 # is invoked (from the project root or from backend/).
 # ---------------------------------------------------------------------------
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 # ---------------------------------------------------------------------------
 # Inject a fake API key so that app.config.Settings can be instantiated
