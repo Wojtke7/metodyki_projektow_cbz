@@ -1,4 +1,5 @@
 {
+  "demoNotice": "Demo · Każdy plik i każde pytanie korzystają z przykładowej odpowiedzi o opłacie parkingowej. Pliki zostają na urządzeniu.",
   "appName": "ProsteFakty",
   "nav": {
     "label": "Nawigacja główna",
@@ -160,6 +161,16 @@
     "explainFailed": "Nie udało się wyjaśnić dokumentów.",
     "askFailed": "Nie udało się uzyskać odpowiedzi na pytanie."
   },
+  "voice": {
+    "homie": "CJ-a",
+    "senior": "Skippera",
+    "preparingStop": "Przygotowywanie głosu… Zatrzymaj",
+    "preparing": "Przygotowywanie głosu {{name}}",
+    "loading": "Przygotowywanie głosu {{name}} · {{percent}}%",
+    "downloaded": "Pobrano {{mb}} MB",
+    "ready": "Głos {{name}} jest gotowy",
+    "unavailable": "Głos {{name}} jest niedostępny. Jeśli to możliwe, użyjemy głosu przeglądarki."
+  },
   "settings": {
     "title": "Ustawienia",
     "subtitle": "Wybierz gotowy tryb albo dopasuj rozmiar tekstu, kontrast, czytanie na głos, ton i wygląd.",
@@ -172,11 +183,11 @@
       },
       "senior": {
         "title": "Senior",
-        "description": "Większy tekst, wysoki kontrast i czytanie na głos włączone jednym kliknięciem."
+        "description": "Większy tekst, wysoki kontrast i syntetyczny głos Skippera po polsku i angielsku. Pierwsze pobranie to ok. 241 MB."
       },
       "homie": {
         "title": "Ziomek",
-        "description": "Luźny klimat i slang ziomka w odpowiedziach, czytanie na głos oraz muzyka w tle."
+        "description": "Luźny styl, muzyka w tle i głos CJ-a po polsku i angielsku. Pierwsze pobranie to ok. 241 MB."
       },
       "custom": {
         "title": "Własny",

@@ -1,6 +1,11 @@
 import { apiRequest } from "@/api/axios";
 import type { Language } from "@/translations";
 
+export const demo =
+  import.meta.env.DEV && import.meta.env.MODE === "mock"
+    ? await import("./demo")
+    : null;
+
 export type DocumentMaskedData = {
   hidden: boolean;
   entities: string[];
@@ -39,10 +44,12 @@ export type DocumentQuestionAnswer = {
 };
 
 export function explainLetter(text: string, language?: Language) {
+  if (demo) return Promise.resolve(demo.explanations[language ?? "pl"]);
   return apiRequest<DocumentExplanation>("POST", "/explain", { text, language });
 }
 
 export function explainFile(file: File, language?: Language) {
+  if (demo) return Promise.resolve(demo.explanations[language ?? "pl"]);
   const body = new FormData();
   body.append("file", file);
   if (language) body.append("language", language);
@@ -50,6 +57,7 @@ export function explainFile(file: File, language?: Language) {
 }
 
 export function extractDocumentText(file: File) {
+  if (demo) return demo.notice.text().then((text) => ({ text }));
   const body = new FormData();
   body.append("file", file);
   return apiRequest<ExtractedDocumentText>(
@@ -65,6 +73,7 @@ export function askAboutText(
   language: Language = "pl",
   history: DocumentQuestionHistoryItem[] = [],
 ) {
+  if (demo) return Promise.resolve(demo.answer(language));
   return apiRequest<DocumentQuestionAnswer>("POST", "/ask", {
     text,
     question,
@@ -79,6 +88,7 @@ export function askAboutFiles(
   language: Language = "pl",
   history: DocumentQuestionHistoryItem[] = [],
 ) {
+  if (demo) return Promise.resolve(demo.answer(language));
   const body = new FormData();
   for (const file of files) body.append("files", file);
   body.append("question", question);

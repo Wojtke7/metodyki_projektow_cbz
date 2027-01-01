@@ -6,7 +6,7 @@ import {
   getSettings,
   subscribeSettings,
 } from "@/lib/settings";
-import { getSpeakingId, subscribeSpeech } from "@/lib/speech";
+import { getSpeechState, subscribeSpeech } from "@/lib/speech";
 
 export function useSettings() {
   return useSyncExternalStore(
@@ -16,8 +16,8 @@ export function useSettings() {
   );
 }
 
-export function useSpeakingId() {
-  return useSyncExternalStore(subscribeSpeech, getSpeakingId, () => null);
+export function useSpeech() {
+  return useSyncExternalStore(subscribeSpeech, getSpeechState, getSpeechState);
 }
 
 export function useBeatPlayerState() {

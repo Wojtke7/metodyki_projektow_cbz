@@ -26,7 +26,7 @@ import type { DocumentPreviewTab } from "@/components/DocumentPreviewDialog";
 import { StepByStepDialog } from "@/components/StepByStepDialog";
 import { Button } from "@/components/ui/button";
 import { askErrorMessage, useAskDocuments } from "@/hooks/useExplainDocuments";
-import { useSettings, useSpeakingId } from "@/hooks/useSettings";
+import { useSettings, useSpeech } from "@/hooks/useSettings";
 import {
   buildDeadlineReminderPreview,
   downloadDeadlineCalendar,
@@ -104,8 +104,9 @@ export function DocumentExplainedState({
 }) {
   const { i18n, t } = useTranslation();
   const settings = useSettings();
-  const speakingId = useSpeakingId();
-  const showReadAloud = settings.readAloud && isReadAloudSupported();
+  const { id: speakingId, playing } = useSpeech();
+  const showReadAloud =
+    settings.readAloud && isReadAloudSupported(i18n.resolvedLanguage);
   const [question, setQuestion] = useState("");
   const [entries, setEntries] = useState<QuestionEntry[]>([]);
   const [isListening, setIsListening] = useState(false);
@@ -379,9 +380,17 @@ export function DocumentExplainedState({
                             size="sm"
                             aria-pressed={isDocSpeaking}
                             onClick={handleToggleDocSpeech}
-                            className="min-h-10 shrink-0 gap-2 rounded-xl px-3.5 text-[0.82rem] font-bold"
+                            className="h-auto min-h-10 max-w-full shrink-0 gap-2 rounded-xl px-3.5 text-[0.82rem] font-bold whitespace-normal"
                           >
-                            {isDocSpeaking ? (
+                            {isDocSpeaking && !playing ? (
+                              <>
+                                <Loader2
+                                  aria-hidden="true"
+                                  className="size-4 animate-spin"
+                                />
+                                <span>{t("voice.preparingStop")}</span>
+                              </>
+                            ) : isDocSpeaking ? (
                               <>
                                 <Square
                                   aria-hidden="true"
@@ -545,9 +554,11 @@ export function DocumentExplainedState({
                                   }
                                   size="icon"
                                   aria-label={
-                                    isAnswerSpeaking
-                                      ? t("explain.stopReading")
-                                      : t("explain.readAnswerAloud")
+                                    isAnswerSpeaking && !playing
+                                      ? t("voice.preparingStop")
+                                      : isAnswerSpeaking
+                                        ? t("explain.stopReading")
+                                        : t("explain.readAnswerAloud")
                                   }
                                   aria-pressed={isAnswerSpeaking}
                                   onClick={() => {
@@ -563,7 +574,12 @@ export function DocumentExplainedState({
                                   }}
                                   className="size-9 shrink-0 rounded-xl"
                                 >
-                                  {isAnswerSpeaking ? (
+                                  {isAnswerSpeaking && !playing ? (
+                                    <Loader2
+                                      aria-hidden="true"
+                                      className="size-4 animate-spin"
+                                    />
+                                  ) : isAnswerSpeaking ? (
                                     <Square
                                       aria-hidden="true"
                                       className="size-3.5 fill-current"
