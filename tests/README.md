@@ -28,3 +28,27 @@ or specifically:
 python3 -m unittest tests/test_prompts.py
 ```
 
+### End-to-end test (US-70)
+
+The main browser flow is tested with Playwright against the real FastAPI routes.
+Gemini is replaced only by a test-only in-process mock. The test sends fictional
+letter text containing a name and PESEL, then verifies the actual backend PII
+masking function sends `[PERSON]` and `[PESEL]` to the mocked AI client rather
+than the original values. Both file upload and pasted text enter the real
+`/explain/file` route, and follow-up questions enter `/ask/file`.
+
+From the repository root:
+
+```bash
+cd frontend
+bun install --frozen-lockfile
+bunx playwright install --with-deps chromium
+bun run test:e2e
+```
+
+To check stability locally, run the suite five times:
+
+```bash
+bunx playwright test --repeat-each=5
+```
+
