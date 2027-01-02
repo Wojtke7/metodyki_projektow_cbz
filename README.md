@@ -128,6 +128,46 @@ Logs rotate automatically (3 files of 10 MB per container). The backend never wr
 2. Within 5 to 10 minutes a "Down" e-mail and a Teams message should arrive. `https://prostefakty.duckdns.org/health/ai` returns 502.
 3. `docker compose start backend`. An "Up" notification should arrive.
 
+## Security scanning
+
+| What | Tool | When | Fails on |
+| :--- | :--- | :--- | :--- |
+| Backend dependencies | `pip-audit` | every pull request, weekly | any known vulnerability |
+| Frontend dependencies | `bun audit` | every pull request, weekly | high and critical |
+| Docker images | Trivy (`scripts/scan-image.sh`) | every pull request, weekly, before each deploy | high and critical that have a fix |
+
+Workflows: [`security.yml`](.github/workflows/security.yml) and the "Scan the images" step of [`deploy.yml`](.github/workflows/deploy.yml). The scans look for vulnerabilities only (no secret scanning) and get no application secrets, so nothing secret is printed.
+
+**Where to see the findings:** the red check on the pull request, the run in the Actions tab (the job summary of the image scan lists every high and critical finding, also those without a fix). When the weekly run fails, a message is posted to Teams if the repository secret `TEAMS_WEBHOOK_URL` is set.
+
+**What to do with a finding**
+
+1. Fix it: `bun audit fix` in `frontend/`, a higher minimum version in `backend/requirements.txt`, or a newer base image in the `Dockerfile`.
+2. If it cannot be fixed yet, describe it on a Trello card and add it to [`.trivyignore.yaml`](.trivyignore.yaml) with the reason and an expiry date.
+
+Run locally: `docker compose build && scripts/scan-image.sh ghcr.io/wojtke7/prostefakty-backend:latest`.
+
+## Letter urgency rules
+
+`POST /explain` and `POST /explain/file` return an `urgency` object calculated deterministically in backend code ([`backend/app/urgency.py`](backend/app/urgency.py)) from the facts found in the letter (`deadlines`, `consequences`, and letter text) — not from AI opinion alone:
+
+```json
+"urgency": {
+  "level": "high",
+  "reason": "Termin jest krótki (7 dni od dnia doręczenia), a pismo wspomina o egzekucji lub działaniach przymusowych.",
+  "deadline": "7 dni od dnia doręczenia"
+}
+```
+
+| Level | Rule (evaluated in order) |
+| :--- | :--- |
+| **`unknown`** | The letter gives **no actionable deadline** (empty or `"Brak terminu w piśmie"` / equivalent). Nothing is guessed (`deadline` is `null`). Also returned if a deadline phrase contains no parseable date or day count and there is no enforcement or fine. |
+| **`high`** | The deadline has **already passed** (`< 0` days), is **within 7 days** (`0–7` days, including relative deadlines like `"7 dni od doręczenia"` or `"niezwłocznie"`), **or** the letter / consequences mention **enforcement** (e.g. egzekucja, komornik, zajęcie konta/wynagrodzenia, postępowanie sądowe, windykacja) or a **fine** (e.g. grzywna, mandat, kara pieniężna). |
+| **`medium`** | The earliest deadline is **8–30 days** away (calendar date or relative duration such as `"14 dni od otrzymania"`) and no enforcement or fine is present. |
+| **`low`** | The earliest deadline is **more than 30 days** away and no enforcement or fine is present. |
+
+When a letter contains multiple deadlines, the backend bases `urgency` on the earliest (most urgent) parseable deadline. The `reason` is always a single plain-language sentence in the requested response language (`pl`, `en`, or `uk`).
+
 ## Privacy and safety principles
 
 - Process document originals and images temporarily; do not retain them as a permanent document archive.

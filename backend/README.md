@@ -15,6 +15,7 @@ backend/
 │   ├── routes.py      # GET /health, explain, and ask endpoints
 │   ├── schemas.py     # Pydantic request / response models
 │   ├── ai_service.py  # Gemini API client and PII masking entry point
+│   ├── urgency.py     # Deterministic letter urgency rules (US-81)
 │   ├── pii.py         # Local Presidio detection and anonymization
 │   └── config.py      # Settings read from environment variables / .env
 └── requirements.txt
@@ -79,9 +80,26 @@ curl -X POST http://localhost:8000/ask/file \
   ],
   "deadlines": [
     "30.11.2024"
-  ]
+  ],
+  "urgency": {
+    "level": "high",
+    "reason": "Termin wskazany w piśmie (30.11.2024) już minął, dlatego sprawa jest pilna.",
+    "deadline": "30.11.2024"
+  }
 }
 ```
+
+### Letter urgency calculation (US-81)
+
+The `urgency` field (`level`, one-sentence `reason`, and `deadline`) is computed deterministically in [`app/urgency.py`](app/urgency.py) from the letter's extracted deadlines and consequences:
+
+1. **No deadline -> `unknown`** (`deadline: null`) — nothing is guessed when the letter does not give a deadline.
+2. **Overdue (`< 0` days), deadline within `7` days (`0–7` days), or enforcement / fine in the letter or consequences -> `high`**.
+3. **Deadline in `8–30` days (without enforcement or fine) -> `medium`**.
+4. **Deadline later than `30` days (without enforcement or fine) -> `low`**.
+5. **Unparseable deadline phrase without enforcement or fine -> `unknown`** (no guessing).
+
+When multiple deadlines exist, the earliest parseable deadline determines the level. Both concrete calendar dates (`DD.MM.YYYY`, `YYYY-MM-DD`, Polish/English/Ukrainian month names) and relative durations (`7 dni`, `14 dni`, weeks, months) are parsed in code.
 
 ## Setup
 
@@ -141,4 +159,6 @@ python -m pytest backend/tests/test_document_processing.py -k real_tesseract -q
 - Presidio detects and replaces supported personal identifiers locally before text is sent to Gemini. The configured recognizers cover Polish identifiers plus credit cards, IP/MAC addresses and cryptocurrency addresses. They use regex and checksum validation without loading an NLP model.
 - The `.env` file is listed in `.gitignore` and must never be committed.
 - Empty or invalid `text` returns a `422 Unprocessable Entity` with a clear error message.
-- If the AI service fails or returns an unreadable answer, the server returns `502 Bad Gateway` with a clear message.
+- If the AI service fails or returns an unreadable answer after configured retries (`GEMINI_MAX_RETRIES`), the server returns `502 Bad Gateway` with a plain-Polish message (`Spróbuj ponownie za chwilę`) and no technical details.
+- If the AI service exceeds the configured timeout (`GEMINI_TIMEOUT_SECONDS`) after retries, the server returns `504 Gateway Timeout` with a plain-Polish message (`Odpowiedź trwa zbyt długo. Spróbuj ponownie za chwilę.`).
+- Error logs record only safe metadata (operation name, attempt counters, exception type / numeric status code) — never letter text, personal data, or raw AI output.

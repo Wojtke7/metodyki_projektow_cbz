@@ -10,12 +10,22 @@ POST /explain/file – extracts and explains a PDF, DOCX, or TXT upload in the c
 POST /ask/file     – extracts and answers questions about uploaded PDF, DOCX, or TXT files.
 """
 
-from typing import Literal
+import json
+import logging
+from typing import Literal, NoReturn
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile, status
+from pydantic import TypeAdapter, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from app.ai_service import answer_question, check_ai_connection, explain_letter
+from app.ai_service import (
+    AI_UNAVAILABLE_USER_MESSAGE,
+    AIServiceError,
+    AIServiceTimeoutError,
+    answer_question,
+    check_ai_connection,
+    explain_letter,
+)
 from app.config import settings
 from app.documents import (
     DocumentTooLargeError,
@@ -29,9 +39,50 @@ from app.documents import (
     extract_document_text,
 )
 from app.rate_limiter import check_rate_limit
-from app.schemas import AskRequest, AskResponse, ExplainRequest, ExplainResponse, ExtractedDocumentText
+from app.schemas import (
+    AskHistoryItem,
+    AskRequest,
+    AskResponse,
+    ExplainRequest,
+    ExplainResponse,
+    ExtractedDocumentText,
+)
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+_ASK_HISTORY_ADAPTER = TypeAdapter(list[AskHistoryItem])
+
+
+def _raise_ai_http_error(exc: RuntimeError, endpoint: str) -> NoReturn:
+    """Map AI service exceptions to HTTP 504 / 502 with plain-Polish user messages."""
+    if isinstance(exc, AIServiceTimeoutError):
+        raise HTTPException(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            detail=str(exc),
+        ) from exc
+    if isinstance(exc, AIServiceError):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+    logger.error("Unexpected AI runtime error on %s (%s)", endpoint, type(exc).__name__)
+    raise HTTPException(
+        status_code=status.HTTP_502_BAD_GATEWAY,
+        detail=AI_UNAVAILABLE_USER_MESSAGE,
+    ) from exc
+
+
+def _parse_ask_history(raw_history: str | None) -> list[AskHistoryItem]:
+    if raw_history is None or not raw_history.strip():
+        return []
+    try:
+        parsed = json.loads(raw_history)
+        return _ASK_HISTORY_ADAPTER.validate_python(parsed)
+    except (json.JSONDecodeError, ValidationError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invalid conversation history format.",
+        ) from exc
 
 
 async def _extract_uploaded_text(file: UploadFile) -> str:
@@ -150,7 +201,10 @@ def health_ai(response: Response) -> dict[str, str]:
             "description": "Rate limit exceeded for the client IP address.",
         },
         502: {
-            "description": "The AI service did not respond or returned an unreadable answer.",
+            "description": "The AI service failed or returned an unreadable answer.",
+        },
+        504: {
+            "description": "The AI service did not respond within the configured timeout.",
         },
     },
 )
@@ -181,10 +235,7 @@ def explain(body: ExplainRequest, request: Request) -> ExplainResponse:
             detail=str(exc),
         ) from exc
     except RuntimeError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=str(exc),
-        ) from exc
+        _raise_ai_http_error(exc, "/explain")
 
 
 # ---------------------------------------------------------------------------
@@ -226,27 +277,39 @@ async def extract_document(request: Request, file: UploadFile = File(...)) -> Ex
     response_model=AskResponse,
     summary="Ask a question about a letter",
     description=(
-        "Ask a question about a letter. The AI answers strictly using only "
-        "information present in the letter, in the requested language (`pl`, `en`, `uk`). "
-        "If the letter does not contain the answer, returns a localized 'not in the letter' message."
+        "Ask a question about a letter. The AI answers in plain language based on "
+        "the letter in the requested language (`pl`, `en`, `uk`), explaining terms from the letter "
+        "and clearly stating when an answer is not in the letter."
     ),
     tags=["Q&A"],
     responses={
+        status.HTTP_413_REQUEST_ENTITY_TOO_LARGE: {
+            "description": "The submitted letter text exceeds the maximum allowed length.",
+        },
         status.HTTP_422_UNPROCESSABLE_ENTITY: {
             "description": "The letter text, question, or language is invalid or empty.",
         },
         status.HTTP_502_BAD_GATEWAY: {
-            "description": "The AI service did not respond or returned an unreadable answer.",
+            "description": "The AI service failed or returned an unreadable answer.",
+        },
+        status.HTTP_504_GATEWAY_TIMEOUT: {
+            "description": "The AI service did not respond within the configured timeout.",
         },
     },
 )
 def ask(body: AskRequest) -> AskResponse:
-    """Answer a question strictly based on the provided letter text."""
+    """Answer a question about the provided letter text."""
+    if len(body.text) > settings.max_text_length:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"The submitted letter exceeds the maximum allowed length of {settings.max_text_length} characters.",
+        )
     try:
         return answer_question(
             text=body.text,
             question=body.question,
             language=body.language,
+            history=body.history,
         )
     except ValueError as exc:
         raise HTTPException(
@@ -254,10 +317,7 @@ def ask(body: AskRequest) -> AskResponse:
             detail=str(exc),
         ) from exc
     except RuntimeError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=str(exc),
-        ) from exc
+        _raise_ai_http_error(exc, "/ask")
 
 
 @router.post(
@@ -265,8 +325,8 @@ def ask(body: AskRequest) -> AskResponse:
     response_model=AskResponse,
     summary="Ask a question about uploaded letters",
     description=(
-        "Upload one or more PDF, DOCX, or TXT documents as `files`. "
-        "The AI answers using only text extracted from the original documents."
+        "Upload one or more PDF, DOCX, TXT, JPG, or PNG documents as `files`. "
+        "The AI answers in plain language using text extracted from the original documents."
     ),
     tags=["Q&A"],
     responses={
@@ -274,13 +334,16 @@ def ask(body: AskRequest) -> AskResponse:
             "description": "An uploaded file or its extracted contents exceeds a size limit.",
         },
         status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: {
-            "description": "A file is not a supported PDF, DOCX, or TXT document.",
+            "description": "A file is not a supported document type.",
         },
         status.HTTP_422_UNPROCESSABLE_ENTITY: {
-            "description": "The question is empty or no readable text could be extracted.",
+            "description": "The question is empty, history is invalid, or no readable text could be extracted.",
         },
         status.HTTP_502_BAD_GATEWAY: {
-            "description": "The AI service did not respond or returned an unreadable answer.",
+            "description": "OCR or the AI service failed or returned an unreadable answer.",
+        },
+        status.HTTP_504_GATEWAY_TIMEOUT: {
+            "description": "OCR or the AI service exceeded its processing time limit.",
         },
     },
 )
@@ -288,8 +351,10 @@ async def ask_file(
     files: list[UploadFile] = File(...),
     question: str = Form(..., min_length=1),
     language: Literal["pl", "en", "uk"] = Form(default="pl"),
+    history: str | None = Form(default=None),
 ) -> AskResponse:
     """Extract original text from uploaded files and answer a question about it."""
+    parsed_history = _parse_ask_history(history)
     try:
         if not files:
             raise HTTPException(
@@ -303,6 +368,7 @@ async def ask_file(
                 text="\n\n".join(texts),
                 question=question,
                 language=language,
+                history=parsed_history,
             )
         except ValueError as exc:
             raise HTTPException(
@@ -310,10 +376,7 @@ async def ask_file(
                 detail=str(exc),
             ) from exc
         except RuntimeError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=str(exc),
-            ) from exc
+            _raise_ai_http_error(exc, "/ask/file")
     finally:
         for file in files:
             await file.close()
@@ -339,7 +402,7 @@ async def ask_file(
         429: {"description": "Rate limit exceeded for the client IP address."},
         502: {"description": "OCR or the AI service failed to process the document."},
         503: {"description": "Tesseract or required language data is unavailable."},
-        504: {"description": "OCR exceeded its processing time limit."},
+        504: {"description": "OCR or the AI service exceeded its processing time limit."},
     },
 )
 async def explain_file(
@@ -372,9 +435,6 @@ async def explain_file(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=str(exc),
-        ) from exc
+        _raise_ai_http_error(exc, "/explain/file")
     finally:
         await file.close()

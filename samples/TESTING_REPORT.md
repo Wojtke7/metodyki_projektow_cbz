@@ -175,3 +175,62 @@ W trakcie testów poszczególnych iteracji promptu i pism zidentyfikowano 4 isto
 - Próbka OCR jest transkrypcją skanu, nie obrazem. US-44 ani sam OCR nie były testowane w tym przebiegu.
 
 **Wniosek:** ewaluator uruchamia dziewięć przypadków i weryfikuje pola mierzalne, ale jakość wyjaśnień nie jest w pełni zaliczona. Wyniki Gemini są zmienne; brak cytatów i ręcznie wykryte dopowiedzenia wymagają dalszej oceny. Nie należy traktować tego raportu jako potwierdzenia, że model nigdy nie halucynuje.
+
+---
+
+## 6. Ewaluacja modułu pytań do pisma (US-52)
+
+**Data:** 7 grudnia 2026 r.  
+**Zadanie:** `[S4] US-52 Improving questions asked about the paper`  
+**Skrypt ewaluacyjny:** `samples/run_qa_evaluation.py` (uruchamiany ręcznie poza CI z lokalnym kluczem Gemini)  
+**Zakres:** 6 zanonimizowanych pism testowych, 13 pytań (pytania potoczne o fakty z pisma, wyjaśnianie pojęć urzędowych z użyciem wiedzy ogólnej, pytania spoza pisma z ogólną wskazówką, brakujące konkretne dane, pytanie w języku angielskim oraz pytanie doprecyzowujące z historią rozmowy).
+
+| Próbka | Pytanie (typ) | `found_in_letter` | Cytaty | Ocena odpowiedzi |
+| :--- | :--- | :---: | :---: | :--- |
+| `01_urzad_skarbowy_upomnienie.txt` | „Ile hajsu muszę zapłacić i ile mam na to czasu?” (potoczne) | `true` | 2 | **PASS** — dokładna kwota `1 308,00 zł` i termin `7 dni od dnia doręczenia`. |
+| `01_urzad_skarbowy_upomnienie.txt` | „Co to znaczy postępowanie egzekucyjne w administracji i co to jest mikrorachunek podatkowy?” (pojęcia) | `true` | 2 | **PASS** — proste wyjaśnienie obu pojęć z wiedzy ogólnej + odniesienie do pisma i cytaty. |
+| `01_urzad_skarbowy_upomnienie.txt` | „Czy mogę to rozłożyć na raty?” (spoza pisma) | `false` | 0 | **PASS** — wyraźnie zaznacza brak informacji w piśmie, następnie dodaje krótką ogólną wskazówkę i zastrzeżenie. |
+| `02_zus_zawiadomienie_o_niedoplacie.txt` | „Co to jest ZUS DRA i dlaczego właściwie dostałem to pismo?” (pojęcie + fakt) | `true` | 1 | **PASS** — jasno tłumaczy `ZUS DRA` i wiąże z niedopłatą `430,50 zł` do `30 listopada 2026`. |
+| `02_zus_zawiadomienie_o_niedoplacie.txt` | „Jaki jest dokładny numer telefonu do ZUS?” (brak konkretu) | `false` | 0 | **PASS** — informuje o braku numeru w piśmie, nie podaje numeru z pamięci, odsyła na oficjalną stronę ZUS. |
+| `03_bank_zmiana_regulaminu.txt` | „Muszę coś z tym zrobić, czy mogę to po prostu olać?” (potoczne) | `true` | 2 | **PASS** — prosto wyjaśnia obie opcje (akceptacja bez działania vs sprzeciw/wypowiedzenie). |
+| `03_bank_zmiana_regulaminu.txt` | „O co chodzi z tym phishingiem, o którym tu wspominają?” (pojęcie) | `true` | 1 | **PASS** — zrozumiałe wyjaśnienie phishingu + powiązanie ze zmianami bezpieczeństwa banku. |
+| `04_faktura_energia.txt` | „How much do I need to pay and what is the due date?” (EN) | `true` | 2 | **PASS** — odpowiedź po angielsku z zachowaniem dokładnej kwoty `187,44 zł`, daty `December 15, 2026` i polskich cytatów. |
+| `04_faktura_energia.txt` | „Jaki jest dokładny numer konta bankowego do przelewu?” (brak konkretu) | `false` | 0 | **PASS** — uczciwie informuje o braku numeru konta w piśmie (odesłanie do umowy). |
+| `06_decyzja_ubezpieczeniowa.txt` | „Ile pieniędzy dostanę i kiedy mi je przeleją?” (fakt) | `true` | 2 | **PASS** — dokładna kwota `2 450,00 zł` i termin `14 dni od otrzymania tej decyzji`. |
+| `06_decyzja_ubezpieczeniowa.txt` | „A co jeśli uważam, że to za mało — mogę się odwołać?” (spoza pisma) | `false` | 0 | **PASS** — jasno komunikuje brak procedury odwołania w piśmie, dodaje krótką ogólną wskazówkę bez zmyślania terminu. |
+| `09_skan_wniosek_ocr.txt` | „Co dokładnie mam zrobić i czy to coś kosztuje?” (OCR + PII) | `true` | 3 | **PASS** — poprawne kroki i brak opłaty; placeholdery `[IMIĘ I NAZWISKO]`, `[ADRES]`, `[NUMER SPRAWY]` nie zostały dopowiedziane. |
+| `09_skan_wniosek_ocr.txt` | „A mogę to wysłać pocztą zamiast iść osobiście?” (historia rozmowy) | `true` | 1 | **PASS** — poprawne rozumienie pytania doprecyzowującego z kontekstu poprzedniej wymiany. |
+
+### Wynik ewaluacji US-52
+
+- **13/13** przypadków na **6 pismach testowych** przeszło kontrolę automatyczną i ręczny przegląd jakościowy.
+- Maskowanie danych osobowych (`redact_pii`) obejmuje treść pisma, aktualne pytanie oraz historię rozmowy przed wysłaniem zapytania do Gemini (pokryte testem automatycznym `backend/tests/test_ask.py`).
+- Zmiany w prompcie (`prompts/qa_prompt.txt`), backendzie (`backend/app/ai_service.py`, `routes.py`, `schemas.py`) i frontendzie (`frontend/src/lib/explanation.ts`, `DocumentExplainedState.tsx`) sprawiają, że czat rozmawia naturalnym, prostym językiem i tłumaczy trudne pojęcia, jednocześnie zawsze otwarcie informując, gdy danej informacji nie ma w piśmie.
+
+---
+
+## 7. Ewaluacja kontekstu rozmowy (US-58)
+
+**Data:** 7 grudnia 2026 r.  
+**Zadanie:** `[S4] US-58 AI keeps context of the questions and conversation`  
+**Skrypt ewaluacyjny:** `python3 samples/run_qa_evaluation.py --conversations-only`  
+**Konfiguracja limitu historii:** `QA_HISTORY_MAX_MESSAGES=10` w `backend/app/config.py` (ostatnie 10 wiadomości = 5 par pytanie–odpowiedź; historia trzymana wyłącznie w pamięci sesji Reacta, nigdy nie zapisywana w bazie/storage; maskowana przez `redact_pii` w każdej wiadomości).
+
+| Rozmowa (pismo) | Tura | Pytanie (z historią poprzednich tur) | Ocena |
+| :--- | :---: | :--- | :--- |
+| **Rozmowa 1** (`01_urzad_skarbowy_upomnienie.txt`) | 1 | „Ile muszę zapłacić za ten podatek?” | **PASS** — `1 308,00 zł` z rozbiciem składników. |
+| **Rozmowa 1** (`01_urzad_skarbowy_upomnienie.txt`) | 2 | „A do kiedy?” | **PASS** — poprawnie rozumie kontekst z tury 1: `7 dni od dnia doręczenia (odebrania) tego pisma`. |
+| **Rozmowa 1** (`01_urzad_skarbowy_upomnienie.txt`) | 3 | „A na jaki numer konta mam to przelać?” | **PASS** — podaje dokładny mikrorachunek `PL 00 1010 0055 2222 0000 8501 0100`. |
+| **Rozmowa 2** (`02_zus_zawiadomienie_o_niedoplacie.txt`) | 1 | „Dlaczego ZUS w ogóle do mnie napisał?” | **PASS** — wyjaśnia niedopłatę `430,50 zł` składki zdrowotnej za wrzesień 2026. |
+| **Rozmowa 2** (`02_zus_zawiadomienie_o_niedoplacie.txt`) | 2 | „A ile dokładnie i do kiedy mam to wpłacić?” | **PASS** — `430,50 zł` do `30 listopada 2026 r.`. |
+| **Rozmowa 2** (`02_zus_zawiadomienie_o_niedoplacie.txt`) | 3 | „A co się stanie, jeśli się spóźnię?” | **PASS** — odsetki ustawowe, możliwa odmowa zaświadczenia o niezaleganiu i procedura egzekucyjna. |
+| **Rozmowa 3** (`09_skan_wniosek_ocr.txt`) | 1 | „Co mam poprawić w tym wniosku?” | **PASS** — brak podpisu na ostatniej stronie. |
+| **Rozmowa 3** (`09_skan_wniosek_ocr.txt`) | 2 | „A do kiedy muszę to dostarczyć?” | **PASS** — w ciągu `14 dni od otrzymania tego pisma` (bez zmyślania konkretnej daty). |
+| **Rozmowa 3** (`09_skan_wniosek_ocr.txt`) | 3 | „Mogę to wysłać pocztą zamiast iść osobiście?” | **PASS** — potwierdza wysyłkę pocztą lub złożenie w kancelarii urzędu. |
+
+### Wynik ewaluacji US-58
+
+- **9/9 tur (3/3 rozmowy)** przeszło pomyślnie; pytania doprecyzowujące (w tym „A do kiedy?”) są poprawnie interpretowane w kontekście pisma i poprzednich odpowiedzi.
+- Limit historii z konfiguracji (`settings.qa_history_max_messages`) oraz maskowanie PII w każdej wiadomości historii pokryte testami automatycznymi w `backend/tests/test_ask.py`.
+
+

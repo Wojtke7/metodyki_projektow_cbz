@@ -12,6 +12,7 @@ type DocumentDrawerProps = {
   errors: string[];
   onClose: () => void;
   onAddDocuments: () => void;
+  onPreviewDocument: (index: number) => void;
   onRemoveDocument: (index: number) => void;
   removeDisabled?: boolean;
 };
@@ -31,6 +32,7 @@ export function DocumentDrawer({
   errors,
   onClose,
   onAddDocuments,
+  onPreviewDocument,
   onRemoveDocument,
   removeDisabled = false,
 }: DocumentDrawerProps) {
@@ -118,6 +120,7 @@ export function DocumentDrawer({
                 file={file}
                 number={index + 1}
                 variant="sheet"
+                onPreview={() => onPreviewDocument(index)}
                 onRemove={() => onRemoveDocument(index)}
                 removeDisabled={removeDisabled}
               />

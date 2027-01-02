@@ -56,6 +56,14 @@ class FakeClient:
 ai_service.genai.Client = FakeClient
 
 from app.main import app
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:4173", "http://localhost:4173"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 
 
 if __name__ == "__main__":

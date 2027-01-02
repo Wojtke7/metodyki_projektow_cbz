@@ -69,7 +69,7 @@ test("main file path explains a fictional letter and answers a follow-up", async
 
   await page
     .getByRole("textbox", { name: "Zapytaj o dokumenty" })
-    .fill("Czy Jan Kowalski ma PESEL 85041200019?");
+    .fill("Jaki PESEL ma Imię i nazwisko: Jan Kowalski?");
   await page
     .getByRole("button", { name: "Wyślij pytanie" })
     .click();
@@ -98,7 +98,7 @@ test("pasted text follows the same explanation and question flow", async ({
 
   await page
     .getByRole("textbox", { name: "Zapytaj o dokumenty" })
-    .fill("Czy Jan Kowalski ma PESEL 85041200019?");
+    .fill("Jaki PESEL ma Imię i nazwisko: Jan Kowalski?");
   await page
     .getByRole("button", { name: "Wyślij pytanie" })
     .click();

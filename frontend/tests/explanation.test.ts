@@ -3,9 +3,11 @@ import { describe, expect, test } from "bun:test";
 import {
   extractActionSteps,
   extractKeyFacts,
+  extractMaskedDataInfo,
   isMissingLetterValue,
   normalizeConsequences,
   normalizeQuestionAnswer,
+  splitTextByPlaceholders,
 } from "../src/lib/explanation";
 import i18n from "../src/translations";
 
@@ -153,6 +155,28 @@ describe("key facts and disclaimer translations", () => {
       "explain.disclaimerTitle",
       "explain.disclaimer",
       "errors.askFailed",
+      "document.previewAction",
+      "document.openPreview",
+      "preview.heading",
+      "preview.tabOriginal",
+      "preview.tabRedacted",
+      "privacy.bannerLabel",
+      "privacy.title",
+      "privacy.description",
+      "privacy.viewRedacted",
+      "privacy.redactedPreviewTitle",
+      "privacy.redactedPreviewDescription",
+      "privacy.entities.PESEL",
+      "privacy.entities.NIP",
+      "privacy.entities.REGON",
+      "privacy.entities.PERSON",
+      "privacy.entities.ADDRESS",
+      "privacy.entities.ID_CARD",
+      "privacy.entities.PASSPORT",
+      "privacy.entities.CREDIT_CARD",
+      "privacy.entities.IP_ADDRESS",
+      "privacy.entities.MAC_ADDRESS",
+      "privacy.entities.CRYPTO",
     ] as const;
 
     try {
@@ -203,7 +227,7 @@ describe("letter Q&A normalization", () => {
     });
   });
 
-  test("falls back to localized 'not in the letter' message when not found", () => {
+  test("falls back to localized 'not in the letter' message when not found and answer is bare sentinel", () => {
     expect(
       normalizeQuestionAnswer(
         {
@@ -218,5 +242,84 @@ describe("letter Q&A normalization", () => {
       foundInLetter: false,
       sourcePassages: [],
     });
+  });
+
+  test("preserves helpful general guidance when answer is not in the letter", () => {
+    expect(
+      normalizeQuestionAnswer(
+        {
+          answer:
+            "  W tym piśmie nie ma informacji o ratach. Ogólnie możesz zapytać urząd o rozłożenie na raty.  ",
+          found_in_letter: false,
+          source_passages: ["ignored"],
+        },
+        "Nie ma w piśmie",
+      ),
+    ).toEqual({
+      answer:
+        "W tym piśmie nie ma informacji o ratach. Ogólnie możesz zapytać urząd o rozłożenie na raty.",
+      foundInLetter: false,
+      sourcePassages: [],
+    });
+  });
+});
+
+describe("masked personal data notice", () => {
+  test("returns null when nothing was hidden so the notice is not shown", () => {
+    expect(extractMaskedDataInfo(undefined)).toBeNull();
+    expect(extractMaskedDataInfo(null)).toBeNull();
+    expect(
+      extractMaskedDataInfo({
+        hidden: false,
+        entities: [],
+        placeholders: [],
+        count: 0,
+        redacted_text: null,
+      }),
+    ).toBeNull();
+    expect(
+      extractMaskedDataInfo({
+        hidden: true,
+        entities: [],
+        placeholders: [],
+        count: 0,
+        redacted_text: "No placeholders here",
+      }),
+    ).toBeNull();
+  });
+
+  test("returns normalized masking details only when personal data was really hidden", () => {
+    expect(
+      extractMaskedDataInfo({
+        hidden: true,
+        entities: ["PESEL", "NIP", "PESEL"],
+        placeholders: ["[PESEL]", "[NIP]", "[PESEL]"],
+        count: 2,
+        redacted_text:
+          "PESEL: [PESEL], NIP: [NIP], konto: PL 00 1010 0055 2222 0000 8501 0100",
+      }),
+    ).toEqual({
+      hidden: true,
+      entities: ["PESEL", "NIP"],
+      placeholders: ["[PESEL]", "[NIP]"],
+      count: 2,
+      redactedText:
+        "PESEL: [PESEL], NIP: [NIP], konto: PL 00 1010 0055 2222 0000 8501 0100",
+    });
+  });
+
+  test("splits redacted text into plain and highlighted placeholder segments", () => {
+    const text =
+      "Adresat: PESEL: [PESEL], dowód [ID CARD], rachunek PL 00 1010 0055 2222 0000 8501 0100.";
+    expect(splitTextByPlaceholders(text, ["[PESEL]", "[ID CARD]"])).toEqual([
+      { text: "Adresat: PESEL: ", isPlaceholder: false },
+      { text: "[PESEL]", isPlaceholder: true },
+      { text: ", dowód ", isPlaceholder: false },
+      { text: "[ID CARD]", isPlaceholder: true },
+      {
+        text: ", rachunek PL 00 1010 0055 2222 0000 8501 0100.",
+        isPlaceholder: false,
+      },
+    ]);
   });
 });

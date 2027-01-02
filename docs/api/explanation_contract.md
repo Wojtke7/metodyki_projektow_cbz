@@ -48,6 +48,8 @@ Content-Type: **`application/json`**
 | `amount` | `string` | Total amount with currency (e.g. `"1 308,00 zł"`). If none: `"Brak kwoty w piśmie"`. | `""` |
 | `source_passages` | `string[]` | Verbatim text snippets from the original document supporting the explanation. | `[]` |
 | `disclaimer` | `string` | Standard legal informational notice. | Standard disclaimer string |
+| `masked_data` | `object` | Summary of personal identifiers masked before AI processing (`hidden`, `entities`, `placeholders`, `count`, `redacted_text`). `hidden` is `true` and `redacted_text` is populated only when personal data was actually replaced. | `{"hidden": false, "entities": [], "placeholders": [], "count": 0, "redacted_text": null}` |
+| `urgency` | `object` | Deterministic urgency assessment (`level`: `"high" \| "medium" \| "low" \| "unknown"`, one-sentence `reason`, and `deadline`: `string \| null` it is based on). Calculated in backend code from deadlines and consequences (US-81). | `{"level": "unknown", "reason": "...", "deadline": null}` |
 
 ### Translation Invariance Guarantee (US-32 / US-42)
 When `language` is `"en"` or `"uk"`, the explanation, checklist, and summaries are translated into plain language, but **amounts and deadlines remain invariant** (identical to the original document — no currency conversions, no alteration of dates).
@@ -69,7 +71,8 @@ All error responses return a JSON object with a `detail` message:
 | **`415`** | Unsupported Media Type | Uploaded file is corrupted or not a valid PDF, DOCX, or TXT file. | `{"detail": "The uploaded file is not a supported document type."}` |
 | **`422`** | Unprocessable Entity | Missing `text`, empty/whitespace text, unsupported `language` parameter, or blank file. | `{"detail": "Unsupported response language. Allowed values: pl, en, uk."}` |
 | **`429`** | Too Many Requests | Rate limit exceeded (> 10 requests per minute per client IP). Includes `Retry-After: 60` header. | `{"detail": "Rate limit exceeded. Maximum 10 requests per minute allowed. Try again later."}` |
-| **`502`** | Bad Gateway | AI service (Gemini) timeout, network error after 3 retries, or unreadable response. | `{"detail": "The AI service did not respond. Please try again later."}` |
+| **`502`** | Bad Gateway | AI service (Gemini) error after configured retries (`GEMINI_MAX_RETRIES`, default 2) or unreadable response. | `{"detail": "Usługa chwilowo nie odpowiada. Spróbuj ponownie za chwilę."}` |
+| **`504`** | Gateway Timeout | AI service (Gemini) did not respond within the configured timeout (`GEMINI_TIMEOUT_SECONDS`, default 30 s) after configured retries. | `{"detail": "Odpowiedź trwa zbyt długo. Spróbuj ponownie za chwilę."}` |
 
 ---
 
@@ -97,7 +100,12 @@ All error responses return a JSON object with a `detail` message:
     "Łączna kwota do zapłaty wynosi: 1 308,00 zł",
     "Wskazaną kwotę należy uiścić w terminie 7 dni od dnia doręczenia niniejszego upomnienia"
   ],
-  "disclaimer": "To wyjaśnienie ma charakter pomocniczy i nie jest poradą prawną. W razie wątpliwości skontaktuj się z nadawcą pisma."
+  "disclaimer": "To wyjaśnienie ma charakter pomocniczy i nie jest poradą prawną. W razie wątpliwości skontaktuj się z nadawcą pisma.",
+  "urgency": {
+    "level": "high",
+    "reason": "Termin jest krótki (7 dni od dnia odebrania upomnienia), a pismo wspomina o egzekucji lub działaniach przymusowych.",
+    "deadline": "7 dni od dnia odebrania upomnienia"
+  }
 }
 ```
 

@@ -1,0 +1,63 @@
+name: Security
+
+# Scans dependencies and Docker images on every pull request and once a week.
+on:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-dependencies:
+    name: Backend dependencies (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pip-audit==2.10.1
+      - run: pip-audit -r backend/requirements.txt
+
+  frontend-dependencies:
+    name: Frontend dependencies (bun audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      # Moderate and low findings do not fail the job.
+      - run: bun audit --audit-level=high
+        working-directory: frontend
+
+  images:
+    name: Docker images (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose build
+      - run: scripts/scan-image.sh ghcr.io/wojtke7/prostefakty-backend:latest
+      - run: scripts/scan-image.sh ghcr.io/wojtke7/prostefakty-web:latest
+        if: success() || failure()
+
+  notify:
+    name: Notify the team (weekly run)
+    needs: [backend-dependencies, frontend-dependencies, images]
+    # Pull requests show the red check themselves; the weekly run needs a message.
+    if: ${{ failure() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Microsoft Teams
+        env:
+          WEBHOOK: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "TEAMS_WEBHOOK_URL is not set; no message sent."
+            exit 0
+          fi
+          jq -n --arg url "$RUN_URL" '{type:"message",attachments:[{contentType:"application/vnd.microsoft.card.adaptive",content:{type:"AdaptiveCard",version:"1.4",body:[{type:"TextBlock",weight:"Bolder",text:"Security scan failed: critical or high findings"},{type:"TextBlock",wrap:true,text:("Fix them or describe them on a card: " + $url)}]}}]}' \
+            | curl -fsS -H "Content-Type: application/json" --data @- "$WEBHOOK"
